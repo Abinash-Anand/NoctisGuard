@@ -1,21 +1,21 @@
 {
-  "runId": "run-1795878083109",
+  "runId": "run-819e7cf292d14de28e1585ba2558ae78",
   "events": [
     {
       "id": "ev1",
       "type": "auto_armed",
-      "clock": "23:32:00"
+      "clock": "23:30:00"
     },
     {
       "id": "ev2",
       "type": "left_bed",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep1"
     },
     {
       "id": "ev3",
       "type": "suspected_episode",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep1",
       "stageBefore": "deep"
     },
@@ -25,7 +25,7 @@
       "clock": "23:56:41",
       "episodeId": "ep1",
       "zoneName": "Stairs",
-      "distance": 3.0
+      "distance": 2.93
     },
     {
       "id": "ev5",
@@ -33,12 +33,12 @@
       "clock": "23:56:43",
       "episodeId": "ep1",
       "zoneName": "Stairs",
-      "distance": 2.0
+      "distance": 1.95
     },
     {
       "id": "ev6",
       "type": "breach",
-      "clock": "23:56:47",
+      "clock": "23:56:48",
       "episodeId": "ep1",
       "zoneName": "Stairs",
       "distance": 0.0
@@ -46,33 +46,33 @@
     {
       "id": "ev7",
       "type": "caregiver_alerted",
-      "clock": "23:56:47",
+      "clock": "23:56:48",
       "episodeId": "ep1",
       "zoneName": "Stairs"
     },
     {
       "id": "ev8",
       "type": "left_bed",
-      "clock": "02:56:04",
+      "clock": "02:56:07",
       "episodeId": "ep2"
     },
     {
       "id": "ev9",
       "type": "awake_trip",
-      "clock": "02:56:04",
+      "clock": "02:56:07",
       "episodeId": "ep2",
       "stageBefore": "light"
     },
     {
       "id": "ev10",
       "type": "left_bed",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep3"
     },
     {
       "id": "ev11",
       "type": "suspected_episode",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep3",
       "stageBefore": "deep"
     },
@@ -82,48 +82,48 @@
       "clock": "23:56:41",
       "episodeId": "ep3",
       "zoneName": "Stairs",
-      "distance": 3.0
+      "distance": 2.93
     },
     {
       "id": "ev13",
       "type": "returned_to_bed",
-      "clock": "23:56:51",
+      "clock": "23:56:50",
       "episodeId": "ep3",
       "endedBy": "voice"
     },
     {
       "id": "ev14",
       "type": "left_bed",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep4"
     },
     {
       "id": "ev15",
       "type": "suspected_episode",
-      "clock": "23:56:34",
+      "clock": "23:56:37",
       "episodeId": "ep4",
       "stageBefore": "deep"
     },
     {
       "id": "ev16",
       "type": "guide_voice",
-      "clock": "23:56:37",
+      "clock": "23:56:43",
       "episodeId": "ep4",
       "zoneName": "Balcony Door",
-      "distance": 1.98
+      "distance": 1.95
     },
     {
       "id": "ev17",
       "type": "wake_prompt",
-      "clock": "23:56:39",
+      "clock": "23:56:45",
       "episodeId": "ep4",
       "zoneName": "Balcony Door",
-      "distance": 0.99
+      "distance": 0.97
     },
     {
       "id": "ev18",
       "type": "breach",
-      "clock": "23:56:41",
+      "clock": "23:56:48",
       "episodeId": "ep4",
       "zoneName": "Balcony Door",
       "distance": 0.0
@@ -131,64 +131,90 @@
     {
       "id": "ev19",
       "type": "caregiver_alerted",
-      "clock": "23:56:41",
+      "clock": "23:56:48",
       "episodeId": "ep4",
       "zoneName": "Balcony Door"
     },
     {
       "id": "ev20",
       "type": "left_bed",
-      "clock": "23:56:34",
+      "clock": "02:56:07",
       "episodeId": "ep5"
     },
     {
       "id": "ev21",
-      "type": "suspected_episode",
-      "clock": "23:56:34",
+      "type": "awake_trip",
+      "clock": "02:56:07",
       "episodeId": "ep5",
-      "stageBefore": "deep"
+      "stageBefore": "light"
     },
     {
       "id": "ev22",
-      "type": "guide_voice",
-      "clock": "23:56:41",
-      "episodeId": "ep5",
-      "zoneName": "Stairs",
-      "distance": 3.0
+      "type": "left_bed",
+      "clock": "23:56:37",
+      "episodeId": "ep6"
     },
     {
       "id": "ev23",
-      "type": "wake_prompt",
-      "clock": "23:56:43",
-      "episodeId": "ep5",
-      "zoneName": "Stairs",
-      "distance": 2.0
+      "type": "suspected_episode",
+      "clock": "23:56:37",
+      "episodeId": "ep6",
+      "stageBefore": "deep"
     },
     {
       "id": "ev24",
-      "type": "breach",
-      "clock": "23:56:47",
-      "episodeId": "ep5",
-      "zoneName": "Stairs",
-      "distance": 0.0
+      "type": "guide_voice",
+      "clock": "23:56:43",
+      "episodeId": "ep6",
+      "zoneName": "Balcony Door",
+      "distance": 1.95
     },
     {
       "id": "ev25",
-      "type": "caregiver_alerted",
-      "clock": "23:56:47",
-      "episodeId": "ep5",
-      "zoneName": "Stairs"
+      "type": "returned_to_bed",
+      "clock": "23:56:54",
+      "episodeId": "ep6",
+      "endedBy": "voice"
     },
     {
       "id": "ev26",
-      "type": "awake_confirmed",
-      "clock": "23:59:09",
-      "episodeId": "ep5"
+      "type": "left_bed",
+      "clock": "23:56:37",
+      "episodeId": "ep7"
     },
     {
       "id": "ev27",
+      "type": "suspected_episode",
+      "clock": "23:56:37",
+      "episodeId": "ep7",
+      "stageBefore": "deep"
+    },
+    {
+      "id": "ev28",
+      "type": "guide_voice",
+      "clock": "23:56:41",
+      "episodeId": "ep7",
+      "zoneName": "Stairs",
+      "distance": 2.93
+    },
+    {
+      "id": "ev29",
+      "type": "wake_prompt",
+      "clock": "23:56:43",
+      "episodeId": "ep7",
+      "zoneName": "Stairs",
+      "distance": 1.95
+    },
+    {
+      "id": "ev30",
+      "type": "awake_confirmed",
+      "clock": "23:56:43",
+      "episodeId": "ep7"
+    },
+    {
+      "id": "ev31",
       "type": "paused",
-      "clock": "23:59:09"
+      "clock": "23:56:43"
     }
   ]
 }
