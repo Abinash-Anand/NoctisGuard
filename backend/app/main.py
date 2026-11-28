@@ -141,8 +141,13 @@ def nights() -> list[dict[str, Any]]:
     out = []
     for sid in available_nights():
         night = load_night(sid)
-        out.append({"subjectId": sid, "epochs": len(night["epochs"]), "startClock": night["startClock"],
-                    "isDemo": sid in sim.moments, "current": sid == sim.night_id})
+        entry: dict[str, Any] = {"subjectId": sid, "epochs": len(night["epochs"]), "startClock": night["startClock"],
+                                 "isDemo": sid in sim.moments, "current": sid == sim.night_id}
+        m = sim.moments.get(sid)
+        if m:   # the checked moments control.jump goes to (person gets up right after the epoch)
+            entry["moments"] = {"deep": {"epoch": m["deepEpoch"], "clock": m["deepClock"]},
+                                "awake": {"epoch": m["awakeEpoch"], "clock": m["awakeClock"]}}
+        out.append(entry)
     return out
 
 

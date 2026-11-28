@@ -268,6 +268,7 @@ class Simulation:
         if msg_type == "control.scenario":
             self.scenario = Scenario(str(p["name"]), self)
             self.playing = True   # a scenario starts the replay (and unfreezes a paused one)
+            self.replay_speed = DEFAULT_REPLAY_SPEED   # e.g. after control.jump left the night at 1×
             return []
         if msg_type == "control.mode":
             mode = str(p["mode"])
@@ -288,6 +289,17 @@ class Simulation:
             else:
                 raise ValueError(f"unknown replay action {action!r}")
             return []
+        if msg_type == "control.jump":
+            # Jump to a checked moment of this night, back in bed, and slow the night to real time (1×), so the moment
+            # is still current when the person is walked out of bed by hand (arrow keys / drag → control.move).
+            moment = str(p["moment"])
+            if moment not in ("deep", "awake"):
+                raise ValueError(f"unknown moment {moment!r}; use 'deep' or 'awake'")
+            self.scenario = None
+            out = self.seek(self.moment("deepEpoch" if moment == "deep" else "awakeEpoch") + 1)
+            self.replay_speed = 1.0
+            self.playing = True
+            return out
         if msg_type == "control.layout":
             return self._switch_layout(str(p["id"]))
         if msg_type == "control.noise":

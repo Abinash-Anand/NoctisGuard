@@ -16,7 +16,7 @@ SERVER_TYPES = frozenset({
 })
 CLIENT_TYPES = frozenset({
     "control.move", "control.scenario", "control.mode", "control.replay",
-    "control.layout", "control.noise", "control.night", "watch.ack_awake",
+    "control.layout", "control.noise", "control.night", "control.jump", "watch.ack_awake",
 })
 
 
