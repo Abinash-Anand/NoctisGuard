@@ -146,3 +146,17 @@ CHECKS: ran the real server on :8000 in the browser pane: night played, auto-arm
         prompt at 2.0 m, breach + caregiver alert; verify.sh backend PASS.
 DECISION: Kept it as one static HTML file with no build step and no dependencies, inside the backend lane. It doesn't replace or
           compete with the frontend track's UI.
+
+## 2026-11-28T18:45:00+01:00 · backend · manual (Claude in the desktop session) · B7
+DONE: Night switching. control.night {subjectId} starts a new run on that night (main.py handles it because it replaces the Simulation):
+      new history run, ack, then hello + state to every client, replay paused at the night's first epoch, Sleep Mode auto,
+      layout and noise kept; unknown id → ack ok:false. POST /api/reset now keeps the current night and layout.
+      /api/nights: isDemo = has scenario moments, plus `current`. Night picker in the /dev console (it clears the feed on hello).
+CONTRACT CHANGE: (backward compatible) new client message control.night; hello can arrive again on an open connection = new run;
+      /api/nights gains optional `current` and isDemo is defined as "has scenario moments". protocol.md §2, §3, §4, §5 updated.
+REQUEST: R3 added for frontend (handle a second hello; optional night picker; disable it in mock mode).
+CHECKS: smoke_ws.py: switch to 8692923 → hello.nightId, state.replay {nightId, epoch 0, paused}, /api/nights current → deep_to_stairs
+        full chain on that night; unknown id → ok:false "unknown night". --record re-recorded fixtures (diffs are mostly seq/runId shifts;
+        api/nights.json now has `current`). Live /dev: switched to 9618981 → new run from 23:05:30, model says wake = lab wake; no
+        browser console errors. verify.sh backend PASS.
+NEXT: Optional: Gentle Bedtime Nudge, or real caregiver push. Contract change should reach main soon (frontend reads it there).

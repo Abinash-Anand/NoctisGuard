@@ -119,6 +119,18 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
       (or, if the protocol was wrong, logged as `CONTRACT CHANGE:` following protocol §6).
     - [x] Still 7 passed in pytest; `bash scripts/verify.sh backend` passes.
 
+- [x] **B7 — Switch between the recorded demo nights** (should-have from `PLAN.md` §9, added 2026-11-28)
+  - Depends on: B6
+  - Refs: `contracts/protocol.md` §2 `hello`, §3 `control.night`, §4 `/api/nights`
+  - Build: `control.night {subjectId}` starts a new run on that night (new history run, `hello` + `state` to every client, replay paused at the
+    first epoch, Sleep Mode auto, layout and noise kept); unknown id → `ack ok: false`. `/api/nights` gets `current`; `isDemo` = has moments.
+    `POST /api/reset` keeps the current night and layout. Scenarios use the moments of the current night. Night picker in the `/dev` console.
+  - Acceptance:
+    - [x] `smoke_ws.py` switches to a second night, checks `hello.nightId`, `state.replay.nightId` and epoch, runs `deep_to_stairs` there
+      with the full event chain, and checks an unknown id gets `ok: false`.
+    - [x] Contract change logged as `CONTRACT CHANGE:`; fixtures re-recorded; request added for the frontend.
+    - [x] `bash scripts/verify.sh backend` passes.
+
 ---
 
 ## Backend done when

@@ -53,6 +53,7 @@
       <button data-send='{"type":"control.mode","payload":{"mode":"auto"}}'>Mode auto</button>
       <button data-send='{"type":"control.mode","payload":{"mode":"off"}}'>Mode off</button>
       <button data-send='{"type":"watch.ack_awake","from":"watch","payload":{}}'>⌚ I'm awake</button>
+      <label>Night <select id="night" style="background:#1A2440;color:inherit;border:1px solid var(--border);border-radius:6px;padding:5px"></select></label>
       <label><input type="checkbox" id="voice" checked> speak voice</label>
     </div>
     <svg id="map" viewBox="0 0 12 8"></svg>
@@ -147,7 +148,11 @@ function onMessage(m) {
     if (c.command === "STOP_SPEECH") { $("caption").textContent = ""; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
   }
   if (m.type === "caregiver.alert") $("alert").textContent = `📱 Caregiver ${m.payload.caregiverName}: ${m.payload.userName} is at the ${m.payload.zoneName}, ${m.payload.clock}`;
-  if (m.type === "hello") { $("alert").textContent = ""; $("caption").textContent = ""; }
+  if (m.type === "hello") {   // a new run (connect, reset or night switch): start over
+    $("alert").textContent = ""; $("caption").textContent = "";
+    $("feed").replaceChildren(); feed(m);
+    $("night").value = m.payload.nightId;
+  }
 }
 function send(obj) {
   if (!ws || ws.readyState !== 1) return;
@@ -165,7 +170,15 @@ document.querySelectorAll("[data-send]").forEach(b => b.onclick = () => {
   send(msg);
 });
 $("noise").onclick = () => send({ type: "control.noise", payload: { realistic: !noise } });
-loadLayouts().then(connect);
+$("night").onchange = (e) => send({ type: "control.night", payload: { subjectId: e.target.value } });
+async function loadNights() {
+  for (const n of await (await fetch("/api/nights")).json()) {
+    const o = document.createElement("option");
+    o.value = n.subjectId; o.textContent = `${n.subjectId} (${(n.epochs * 30 / 3600).toFixed(1)} h)`; o.selected = n.current;
+    $("night").append(o);
+  }
+}
+Promise.all([loadLayouts(), loadNights()]).then(connect);
 </script>
 </body>
 </html>
