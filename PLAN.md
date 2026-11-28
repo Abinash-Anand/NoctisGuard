@@ -56,7 +56,7 @@ Everything above is **must-have**.
 - Labels: PSG-scored stage per epoch: `0 wake, 1 N1, 2 N2, 3 N3, 5 REM`
 - **550 MB zip** (2.2 GB unzipped). **Start the download at minute 0.**
 - File layout (from memory, **check after download**): `motion/<id>_acceleration.txt`, `heart_rate/<id>_heartrate.txt`,
-  `labels/<id>_labeled_sleep.txt`. Trim to the labeled window; drop labels not in {0,1,2,3,5}.
+  `labels/<id>_labeled_sleep.txt`. Trim to the labeled window (sensor files also contain negative times from before the study); map label `4` → `3` (older-style deep stage) and drop `-1` (unscored).
 
 ### 2.2 Roadmap: DREAMT, PhysioNet
 100 sleep-lab patients, Empatica E4 wristband + PSG stages every 30 s. **Restricted** (account + signed data use

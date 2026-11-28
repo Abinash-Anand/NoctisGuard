@@ -46,11 +46,15 @@ States: `- [ ]` todo · `- [x]` done · `- [!]` blocked (with a `Blocked:` line 
     `Blocked: run "bash scripts/get-data.sh"` and stop.** Don't download it yourself.
   - Build: `pipeline/p1_epochs.py`. Find the motion / heart-rate / labels files (inspect with `head` first; log the real layout as a `DECISION:`).
     Per subject: trim to the labeled window; 30-s epochs aligned to label timestamps; per epoch `hrMean, hrStd, motionStd,
-    motionMeanAbsDiff, steps` (steps 0 if missing); HR gaps interpolated; keep only labels in {0,1,2,3,5}.
+    motionMeanAbsDiff, steps` (steps 0 if missing); HR gaps interpolated; **map label 4 → 3** (older-style deep-sleep stage, 356 epochs) and **drop -1** (unscored, 438 epochs).
+    Real file formats (checked 2026-11-28; root `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-wearable-and-labeled-sleep-from-polysomnography-1.0.0/`):
+    `heart_rate/<id>_heartrate.txt` = `seconds,bpm` (comma) · `motion/<id>_acceleration.txt` = `seconds x y z` (space, ~1.3M lines; read with pandas, never whole into the console) ·
+    `labels/<id>_labeled_sleep.txt` = `seconds stage` (space, 30-s steps from 0) · `steps/<id>_steps.txt` = `seconds,count` (comma).
+    Times are seconds relative to PSG start; HR/motion/steps include **negative times** (days before the study), so trim to the label range.
     Write `backend/data/epochs/<subject>.csv` and one plot `backend/pipeline/out/night_<subject>.png` (HR, motion, stage).
   - Acceptance:
     - [ ] One CSV per usable subject (expect ≈ 31; log the count and any skipped subjects with a reason).
-    - [ ] Script asserts: no NaN in the feature columns; stage ⊆ {0,1,2,3,5}; each subject has ≥ 4 h of epochs (or is skipped and logged).
+    - [ ] Script asserts: no NaN in the feature columns; stage ⊆ {0,1,2,3,5} after the 4 → 3 mapping; each subject has ≥ 4 h of epochs (or is skipped and logged).
     - [ ] The plot file exists. Describe in `progress.txt` what it shows (does deep sleep cluster early in the night?).
     - [ ] `bash scripts/verify.sh` passes.
 
