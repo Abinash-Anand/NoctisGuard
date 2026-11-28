@@ -1,4 +1,4 @@
-"""Smoke test: the whole backend over a real WebSocket (FastAPI TestClient), at 20× speed. Plain script, not pytest.
+"""Smoke test: the whole backend over a real WebSocket (FastAPI TestClient), at 20Ã— speed. Plain script, not pytest.
 
 Run from backend/:
     ../.venv/Scripts/python tests/smoke_ws.py            check deep_to_stairs + awake_trip (< 60 s)
@@ -146,10 +146,14 @@ def check_pause_freezes() -> None:
     assert (sim.watch.pos, sim.engine.level, sim.clock(), sim.walk_t, sim.watch.next_index) == snap, "something moved while paused"
     assert all(o.type == "state" for o in frozen), {o.type for o in frozen}
 
-    sim.control("control.move", {"x": 6.0, "y": 4.5})                # drag while paused
+    from app.watch_side.geometry import nearest_danger
+    target = sim.layout["routes"]["to_danger"][4]
+    sim.watch.pos = tuple(target)  # set up a known walkable drag origin
+    sim.control("control.move", {"x": target[0], "y": target[1]})                # drag while paused
     after_drag = [o for _ in range(10) for o in sim.advance()]
     st = after_drag[-1].payload
-    assert st["truePos"] == {"x": 6.0, "y": 4.5} and abs(st["distance"] - 2.1) < 0.15, (st["truePos"], st["distance"])
+    assert st["truePos"] == {"x": round(target[0],2), "y": round(target[1],2)}
+    assert abs(st["distance"] - nearest_danger(tuple(st["estPos"].values()),sim.layout["zones"])[1]) < .03
     assert all(o.type == "state" for o in after_drag) and st["level"] == "safe", "a drag while paused fired something"
 
     sim.control("control.replay", {"action": "play"})
@@ -187,13 +191,97 @@ def check_pause_freezes() -> None:
           f"{st['distance']} m, no events; play resumes the same walk")
 
 
+def check_integration_edges() -> None:
+    """Regression checks for shared geometry, atomic pins, reconnect and causal preprocessing."""
+    import copy
+    import numpy as np
+    import pandas as pd
+    from unittest.mock import patch
+    from app.main import Runtime, PROFILE
+    from app.sim_loop import Simulation
+    from app.watch_side.collision import move_person
+    from pipeline import p1_epochs
+
+    rt = Runtime()
+    try:
+        original = copy.deepcopy(rt.sim.layout["beacons"])
+        payload = {"layoutId": "house", "baseRevision": 0, "beacons": original}
+        rt.set_beacons(payload)
+        assert rt.sim.beacons_revision == 1
+        for bad in [payload, {**payload, "baseRevision": 1, "beacons": original[:2]},
+                    {**payload, "baseRevision": 1, "beacons": [{**b, "y": 1} for b in original]},
+                    {**payload, "baseRevision": 1, "beacons": [{**original[0], "x": float("nan")}, *original[1:]]}]:
+            try:
+                rt.set_beacons(bad)
+                raise AssertionError("invalid/stale pins accepted")
+            except ValueError:
+                assert rt.sim.beacons_revision == 1 and rt.sim.layout["beacons"] == original
+        before = rt.run_id
+        rt.new_run()
+        assert rt.run_id != before and rt.sim.beacons_revision == 1
+        assert rt.sim.layout["beacons"] == original
+        assert len(rt.sim.radio.beacons) == len(original)
+    finally:
+        rt.history.close()
+
+    for layout_id in ("house", "flat"):
+        sim = Simulation(PROFILE, layout_id=layout_id)
+        radius = sim.layout["avatarRadiusM"]
+        # Long drags cannot tunnel through any furniture/wall from either axis.
+        for b in sim.layout["solids"]:
+            for axis, size in (("x", "w"), ("y", "h")):
+                other, other_size = ("y", "h") if axis == "x" else ("x", "w")
+                start = {axis: b[axis]-radius-.1, other: b[other]+b[other_size]/2}
+                end = {**start, axis: b[axis]+b[size]+radius+.1}
+                isolated = {**sim.layout, "solids": [b]}
+                result = move_person((start["x"],start["y"]), (end["x"],end["y"]), isolated)
+                assert result[0 if axis == "x" else 1] <= b[axis]-radius+1e-5, b["id"]
+        # The full route passes doorways and avoids every expanded obstacle.
+        sim.control("control.scenario", {"name":"deep_to_stairs"})
+        for _ in range(4000):
+            sim.advance()
+            x,y = sim.watch.pos
+            assert not any(b["x"]-radius+1e-6 < x < b["x"]+b["w"]+radius-1e-6 and
+                           b["y"]-radius+1e-6 < y < b["y"]+b["h"]+radius-1e-6 for b in sim.layout["solids"])
+            if sim.scenario is None: break
+        assert sim.engine.level == "breach"
+        snapshot = sim.state().payload
+        assert snapshot["episode"]["caregiverAlerted"] and snapshot["gate"]["stageBefore"] == "deep"
+        sim.control("control.layout", {"id": "flat" if layout_id == "house" else "house"})
+        assert sim.watch.pos == (sim.layout["start"]["x"],sim.layout["start"]["y"])
+        sim.control("control.mode", {"mode":"off"})
+        sim.control("control.scenario", {"name":"deep_to_stairs"})
+        for _ in range(4000):
+            outs = sim.advance()
+            assert not any(o.type in ("watch.command", "caregiver.alert") for o in outs)
+            if sim.scenario is None: break
+
+    # Changing later raw observations must not change earlier feature summaries.
+    times = np.arange(360*30, dtype=float)
+    keep = ~((times >= 3000) & (times < 3060))
+    raw = {"labels":pd.DataFrame({"t":times[::30],"stage":np.full(360,3)}),
+           "hr":pd.DataFrame({"t":times[keep],"bpm":60+np.sin(times[keep])}),
+           "motion":pd.DataFrame({"t":times[keep],"x":np.sin(times[keep])*.01,"y":np.zeros(sum(keep)),"z":np.ones(sum(keep))}),
+           "steps":pd.DataFrame({"t":times[::30],"count":np.zeros(360)})}
+    with patch.object(p1_epochs, "read_subject", return_value=raw):
+        first,_ = p1_epochs.summarize("synthetic")
+    changed = copy.deepcopy(raw)
+    changed["hr"].loc[changed["hr"].t >= 3060, "bpm"] = 120
+    changed["motion"].loc[changed["motion"].t >= 3060, "x"] = 5
+    with patch.object(p1_epochs, "read_subject", return_value=changed):
+        second,_ = p1_epochs.summarize("synthetic")
+    assert first is not None and second is not None
+    pd.testing.assert_frame_equal(first[first.t < 3060], second[second.t < 3060])
+    print("ok atomic/revisioned sensors, reset persistence, swept collisions/doorways, Off mode, causal raw preprocessing")
+
+
 def check_jump_then_walk_by_hand() -> None:
     """B9: control.jump → a checked moment at 1×, then the person is walked by hand (control.move every tick, as arrow
     keys / dragging would). Deep-sleep moment → full chain; awake moment → awake trip, nothing fires. Synchronous."""
     from app.main import PROFILE
     from app.sim_loop import Simulation
 
-    path = [(1.6, 1.5), (5.0, 2.0), (6.0, 3.0), (6.0, 7.2)]
+    path = Simulation(PROFILE).layout["routes"]["to_danger"]
     steps = []
     for (ax, ay), (bx, by) in zip(path, path[1:]):
         n = max(1, round(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 / 0.05))   # 0.05 m per tick = 0.5 m/s
@@ -248,12 +336,13 @@ def main() -> int:
     parser.add_argument("--record", action="store_true", help="overwrite contracts/fixtures with real recordings")
     args = parser.parse_args()
     started = time.time()
+    check_integration_edges()
 
     with TestClient(app) as client:
         reset = client.post("/api/reset").json()
         with client.websocket_connect("/ws") as ws:
             s = Session(ws)
-            s.start()   # night_start: connect → play → auto-arm
+            s.start()   # night_start: connect â†’ play â†’ auto-arm
             assert s.recv()["type"] == "hello"
             s.send("control.replay", {"action": "play"})
             armed = {"epoch": None}
@@ -306,6 +395,24 @@ def main() -> int:
                 s.start(); s.send("control.layout", {"id": "flat"})
                 s.scenario("deep_to_stairs"); check_deep_to_stairs([f["msg"] for f in s.frames], danger="Balcony Door")
                 flat = list(s.frames)
+                s.start(); msgs = s.scenario("awake_trip"); check_awake_trip(msgs)
+                flat_awake = list(s.frames)
+                s.start(); msgs = s.scenario("redirect_works")
+                assert logs_of(msgs)[-1] == "returned_to_bed"
+                flat_redirect = list(s.frames)
+                from app.sim_loop import Simulation
+                from app.main import PROFILE
+                from app.schemas import MessageFactory
+                flat_initial = Simulation(PROFILE, layout_id="flat").state()
+                flat_start = [{"t":0,"msg":MessageFactory(clock=lambda: "23:00:00").make(flat_initial.type,flat_initial.payload,flat_initial.summary)}]
+                flat_sim = Simulation(PROFILE, layout_id="flat")
+                flat_sim.control("control.scenario", {"name":"deep_to_stairs"})
+                for _ in range(4000):
+                    flat_sim.advance()
+                    if flat_sim.engine.prompt_open: break
+                factory = MessageFactory(clock=flat_sim.clock)
+                flat_ack = [{"t":0,"msg":factory.make(o.type,o.payload,o.summary,frm=o.frm,to=o.to)} for o in
+                            flat_sim.control("watch.ack_awake", {}) + [flat_sim.state()]]
                 s.send("control.layout", {"id": "house"})
                 s.recording = False
                 s.send("control.scenario", {"name": "deep_to_stairs"})
@@ -320,6 +427,8 @@ def main() -> int:
                 for name, frames in [("night_start.json", night_start), ("deep_to_stairs.json", deep),
                                      ("awake_trip.json", awake), ("redirect_works.json", redirect),
                                      ("flat_balcony.json", flat), ("ack_awake.json", ack)]:
+                    write_fixture(name, frames)
+                for name, frames in [("flat_awake.json",flat_awake),("flat_redirect.json",flat_redirect),("flat_start.json",flat_start),("flat_ack.json",flat_ack)]:
                     write_fixture(name, frames)
                 write_api("health.json", client.get("/api/health").json())
                 write_api("profile.json", client.get("/api/profile").json())
