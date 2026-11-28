@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dataset and regenerable data (never commit the raw dataset)
+backend/pipeline/raw/
+backend/pipeline/out/
+backend/data/epochs/
+backend/data/history.sqlite
+
+# Front end
+frontend/node_modules/
+frontend/dist/
+
+# Loop logs
+.loop-logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local Claude settings
+.claude/settings.local.json

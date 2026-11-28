@@ -1,0 +1,8 @@
+# Keep LF line endings in the repo (avoids CRLF churn and warnings on Windows)
+* text=auto eol=lf
+# Bash scripts must stay LF, or they break
+*.sh text eol=lf
+# Binary data
+*.joblib binary
+*.png binary
+*.sqlite binary
