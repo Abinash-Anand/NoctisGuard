@@ -1,0 +1,33 @@
+# NoctisGuard: one command to run the whole app.
+#   docker compose up --build        → open http://localhost:8090
+# Different UI port: NOCTIS_UI_PORT=8081 docker compose up --build (8080 is often taken by other software).
+# The backend's developer console stays reachable at http://localhost:8000/dev.
+# Night history (SQLite) and saved sensor pins live in the "noctis-data" volume and survive restarts.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: noctisguard-backend
+    environment:
+      NOCTIS_HISTORY_DB: /data/history.sqlite
+    volumes:
+      - noctis-data:/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: noctisguard-frontend
+    ports:
+      - "${NOCTIS_UI_PORT:-8090}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  noctis-data:

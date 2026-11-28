@@ -1,0 +1,14 @@
+# Keep the build context small: never send the 2.8 GB raw dataset, local envs or build output to Docker.
+.git
+.venv
+.loop-logs
+.claude
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+frontend/node_modules
+frontend/dist
+backend/pipeline/raw
+backend/pipeline/out
+backend/data/epochs
+backend/data/history.sqlite
