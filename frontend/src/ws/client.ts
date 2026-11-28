@@ -128,6 +128,7 @@ function receive(m: Envelope) {
         );
     if (log)
       useStore.setState({
+        alertId: `${useStore.getState().runId}:${log.episodeId || `${log.clock}:${st.nearestZone?.id || ""}`}`,
         alert: {
           userName: useStore.getState().profile?.userName || "Alex",
           caregiverName: useStore.getState().profile?.caregiver.name || "Sam",
