@@ -85,3 +85,24 @@ CHECKS: p2 asserts (no subject in train and test per fold) · p3 asserts (demo s
 NEXT: B5 (virtual watch, beacon radio, positioning). For B6: when jumping to a moment, replay predictions from epoch 0 to the
       target quickly so the gate's history (and auto-arm at epoch ~41) matches what p3 checked.
       PITCH NOTE for humans: say "77% balanced sleep/wake accuracy, kappa 0.48 on people the model never saw", not "92%".
+
+## 2026-11-28T16:20:00+01:00 · backend · manual (Claude in the desktop session) · B5
+DONE: config/layouts.py (loads + validates contracts/layouts.json with pydantic: zone ids, bed zone, start inside bed, danger
+      thresholds, beacons inside the plan, ≥ 3 beacons); watch_side/positioning.py (path-loss model, 10-scan moving average,
+      0.1 m grid least squares; 0.4 ms per update); device_sim/beacon_radio.py; device_sim/virtual_watch.py (loads
+      data/nights/<id>.json, next_epoch/seek/clock, sensor_payload without the lab stage, move_to/walk_to/tick, scan).
+CHECKS (inline, no test file):
+      noise off → estimate error 0.000 m at 3 points per layout: house (1.6,1.5) (6,4) (11,6.5); flat (1.5,1.4) (5,3.5) (7.5,1.2).
+      realistic, 50 random points per layout, standing still 5 s: house mean 1.07 m / median 0.91 / 90th pct 1.98 / max 3.95;
+      flat mean 1.17 m / median 0.88 / 90th pct 2.24 / max 5.84.
+      lying still in bed 10 min (realistic): estimate never left the bed zone (0%, longest 0.0 s vs 2 s debounce).
+      virtual watch on 5797046: epoch 90 = 23:56:00, lab stage deep; walk to the stairs 18.2 s at 0.5 m/s; estimate lag while
+      walking (noise off) mean 0.22 m, max 0.33 m. verify.sh backend PASS.
+DECISION: "Realistic" noise = 3 dB fast noise + 4 dB slow per-beacon drift (Ornstein–Uhlenbeck, ~5 s). With 3 dB alone the 1-s
+          averaging gave 0.25 m error, which would oversell beacon positioning; real indoor BLE is ~1–3 m. PRD B5 text updated.
+          The radio API is set_realistic(bool), matching protocol control.noise {realistic}.
+DECISION: The RSSI model (TX −59 dBm, n = 2.2) lives in watch_side/positioning.py (the watch's calibration); the simulated
+          radio imports it, so noise-off positioning is exact.
+DECISION: VirtualWatch accepts the start position as {x, y} (layout format) or a tuple.
+NEXT: B6 (live backend: sim loop, sleep model, notifier, history, full API, scenarios, smoke test, re-record fixtures).
+      Per tick: watch.tick → scan → positioner.update → engine.step(est) → gate.update_position(in green zone at est).

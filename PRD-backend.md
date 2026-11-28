@@ -84,18 +84,18 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] `grep -rn "center=True" backend/` finds nothing.
     - [x] `bash scripts/verify.sh backend` passes.
 
-- [ ] **B5 — Virtual watch, beacon radio, positioning**
+- [x] **B5 — Virtual watch, beacon radio, positioning**
   - Depends on: B2
   - Refs: `PLAN.md` §6.3; layouts come from `contracts/layouts.json`
   - Build:
     - `config/layouts.py`: loads and validates `contracts/layouts.json` (no hard-coded copy).
-    - `device_sim/beacon_radio.py`: `rssi = -59 - 22*log10(max(d, 0.1)) + noise`; σ = 0 (default) or 3 dB; seeded RNG.
+    - `device_sim/beacon_radio.py`: `rssi = -59 - 22*log10(max(d, 0.1)) + noise`; noise off (default) or realistic (3 dB fast noise + 4 dB slow per-beacon drift, changed 2026-11-28 because 3 dB alone averaged out to an unrealistic 0.25 m error); seeded RNG.
     - `watch_side/positioning.py`: ~1 s moving average per beacon; grid search at 0.1 m for the least-squares best point.
     - `device_sim/virtual_watch.py`: loads a night JSON; `next_epoch()`, `seek(epoch)`; holds the true position; `walk_to(path, speed_mps=0.5)` advances per tick.
   - Acceptance:
-    - [ ] Inline check (no new test file): noise off → estimate within 0.1 m of the truth at 3 points per layout. Log the command and the result.
-    - [ ] Noise on (σ = 3 dB): log the average error over 50 random points (no assert).
-    - [ ] `bash scripts/verify.sh backend` passes.
+    - [x] Inline check (no new test file): noise off → estimate within 0.1 m of the truth at 3 points per layout. Log the command and the result.
+    - [x] Noise on (realistic mode): log the average error over 50 random points (no assert).
+    - [x] `bash scripts/verify.sh backend` passes.
 
 - [ ] **B6 — Live backend: sim loop, model, alerts, history, full API, scenarios, smoke test + real fixtures**
   - Depends on: B4, B5
