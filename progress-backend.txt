@@ -160,3 +160,19 @@ CHECKS: smoke_ws.py: switch to 8692923 → hello.nightId, state.replay {nightId,
         api/nights.json now has `current`). Live /dev: switched to 9618981 → new run from 23:05:30, model says wake = lab wake; no
         browser console errors. verify.sh backend PASS.
 NEXT: Optional: Gentle Bedtime Nudge, or real caregiver push. Contract change should reach main soon (frontend reads it there).
+
+## 2026-11-28T20:15:00+01:00 · backend · manual (Claude in the desktop session) · B8 (issue #5 C4)
+DONE: Replay pause freezes the whole simulation. Simulation.advance() returns a frozen tick while the replay is paused: no walk-clock,
+      no scenario step, no walking, no epochs, no engine/gate updates, only `state`. A drag while paused moves the person, re-estimates
+      the position (positioner reset + one scan) and updates nearestZone/distance; level and gate only react after play.
+      control.scenario now sets playing = True (otherwise a paused replay would never start the scenario's jump).
+CONTRACT CHANGE: behaviour only, no new fields: protocol §3 control.replay documents the freeze and the difference from Sleep Mode pause.
+CHECKS: smoke_ws.py gains check_pause_freezes(), run synchronously on a Simulation (no WebSocket timing races): paused 5 s mid-walk →
+        position, level, clock, walk clock and epoch unchanged and only `state` messages; drag while paused → truePos (6.0, 4.5),
+        distance 2.1 m, level safe, no events; play → full chain to caregiver_alerted; pause mid redirect_works → play continues the same
+        walk to returned_to_bed. Plus a WebSocket check that pause is acked and state.replay.playing = false. Ran twice, stable.
+        pytest 7 passed; verify.sh backend PASS. Fixtures not re-recorded (no recorded sequence pauses, so they're unchanged).
+DECISION: The first attempt tested the pause over the WebSocket, but at 20× the client reads behind the server and the hallway walk lasts
+          ~0.2 s real time, so it raced. The freeze is now tested on the Simulation directly; the WebSocket only checks the ack/state.
+DECISION: Per the merge rule agreed on issue #5, this goes to main only through a PR approved by the frontend teammate.
+NEXT: C1 (layouts from the PR #7 geometry + server-side collisions) once the single scale is agreed on issue #5.

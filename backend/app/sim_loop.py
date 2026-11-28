@@ -21,7 +21,7 @@ from .config.layouts import get_layout
 from .device_sim.beacon_radio import BeaconRadio
 from .device_sim.virtual_watch import VirtualWatch, available_nights, load_night
 from .scenarios import Scenario
-from .watch_side.geometry import in_any
+from .watch_side.geometry import in_any, nearest_danger
 from .watch_side.positioning import Positioner
 from .watch_side.safety_engine import Effect, SafetyEngine
 from .watch_side.sleep_gate import GateUpdate, SleepGate
@@ -93,6 +93,7 @@ class Simulation:
         self.latest_prediction: dict[str, Any] | None = None
         self.scenario: Scenario | None = None
         self._log_n = 0
+        self._frozen_pos = self.watch.pos   # last position seen while paused (re-estimate only after a drag)
 
     # --- clock / info -----------------------------------------------------------------------
     def _first_epoch_t(self) -> float:
@@ -114,12 +115,14 @@ class Simulation:
 
     # --- one tick -----------------------------------------------------------------------------
     def advance(self) -> list[Out]:
+        if not self.playing:
+            return self._frozen_tick()
         out: list[Out] = []
         self.walk_t += TICK_S
         if self.scenario:
             out += self.scenario.step(self)
 
-        if self.playing and not self.watch.finished:
+        if not self.watch.finished:
             self.night_t += TICK_S * self.current_speed
             while not self.watch.finished and self.night_t >= self.watch.epochs[self.watch.next_index]["t"] + 30:
                 out += self._send_epoch()
@@ -134,6 +137,18 @@ class Simulation:
         out += self._gate(self.gate.tick(self.night_t, clock))
         out.append(self.state())
         return out
+
+    def _frozen_tick(self) -> list[Out]:
+        """Replay paused (issue #5 C4): nothing advances. No walking, no scenario, no walk-clock timers (debounce,
+        voice repeats), no epochs, no interventions. A drag while paused still moves the person: the estimate and the
+        displayed nearest zone/distance follow at once, but the level and the gate only react after `play`."""
+        if self.watch.pos != self._frozen_pos:
+            self._frozen_pos = self.watch.pos
+            self.positioner.reset()
+            self.est = self.positioner.update(self.watch.scan())
+            found = nearest_danger(self.est, self.layout["zones"])
+            self.engine.nearest, self.engine.distance = found if found else (None, None)
+        return [self.state()]
 
     def _send_epoch(self) -> list[Out]:
         epoch = self.watch.next_epoch()
@@ -252,6 +267,7 @@ class Simulation:
             return []
         if msg_type == "control.scenario":
             self.scenario = Scenario(str(p["name"]), self)
+            self.playing = True   # a scenario starts the replay (and unfreezes a paused one)
             return []
         if msg_type == "control.mode":
             mode = str(p["mode"])

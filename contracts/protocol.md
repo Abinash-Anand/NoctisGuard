@@ -94,7 +94,7 @@ message feed, caregiver card and live Morning Log**: it's a fresh night (`seq` k
 | `control.move` | `{ x, y }`: drag the person (send at most ~20 per second) |
 | `control.scenario` | `{ name: "deep_to_stairs" \| "awake_trip" \| "redirect_works" }` |
 | `control.mode` | `{ mode: "auto" \| "manual_on" \| "off" \| "pause" }` |
-| `control.replay` | `{ action: "play" \| "pause" \| "seek" \| "speed", epoch?: int, speed?: number }` |
+| `control.replay` | `{ action: "play" \| "pause" \| "seek" \| "speed", epoch?: int, speed?: number }`. **`pause` freezes the whole simulation** (added 2026-11-28, backend B8): no walking, no scenario progress, no timers (left-bed debounce, voice repeats), no epochs, no interventions; `state` keeps coming. A `control.move` while paused moves the person and updates `truePos`/`estPos`/`nearestZone`/`distance` at once, but `level` and `gate` only update after `play`. Starting a scenario starts playing. This is separate from Sleep Mode pause (`control.mode pause`), where the night runs but interventions are suppressed |
 | `control.layout` | `{ id: "house" \| "flat" }` |
 | `control.noise` | `{ realistic: bool }` |
 | `control.night` | `{ subjectId: string }`: switch to another recorded night from `GET /api/nights` (added 2026-11-28, backend B7). Starts a new run: the backend replies `ack`, then `hello` + `state` with the new `nightId`, replay paused at the night's first epoch, Sleep Mode back to auto. Layout and noise setting stay. Unknown id → `ack` with `ok: false` |

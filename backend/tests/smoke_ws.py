@@ -123,6 +123,70 @@ def check_awake_trip(msgs: list[dict[str, Any]]) -> None:
     assert not any(m["type"] == "caregiver.alert" for m in msgs), "caregiver alert during an awake trip"
 
 
+def check_pause_freezes() -> None:
+    """B8 (issue #5 C4), checked synchronously on the Simulation itself (no WebSocket timing races):
+    pausing mid-walk freezes everything; a drag while paused moves the person and the distance but fires nothing;
+    after play the scenario finishes with the full chain."""
+    from app.main import PROFILE
+    from app.sim_loop import Simulation
+
+    sim = Simulation(PROFILE)
+    sim.control("control.scenario", {"name": "deep_to_stairs"})
+    outs: list[Any] = []
+    for _ in range(3000):   # walk until out of bed in the hallway, before any intervention
+        outs += sim.advance()
+        if not sim.gate.in_bed and sim.watch.pos[0] > 4.0:
+            break
+    before = [o.payload["type"] for o in outs if o.type == "log.event"]
+    assert before[-2:] == ["left_bed", "suspected_episode"] and sim.engine.level == "safe", (before, sim.engine.level)
+
+    sim.control("control.replay", {"action": "pause"})
+    snap = (sim.watch.pos, sim.engine.level, sim.clock(), sim.walk_t, sim.watch.next_index)
+    frozen = [o for _ in range(50) for o in sim.advance()]          # 5 s of ticks
+    assert (sim.watch.pos, sim.engine.level, sim.clock(), sim.walk_t, sim.watch.next_index) == snap, "something moved while paused"
+    assert all(o.type == "state" for o in frozen), {o.type for o in frozen}
+
+    sim.control("control.move", {"x": 6.0, "y": 4.5})                # drag while paused
+    after_drag = [o for _ in range(10) for o in sim.advance()]
+    st = after_drag[-1].payload
+    assert st["truePos"] == {"x": 6.0, "y": 4.5} and abs(st["distance"] - 2.1) < 0.15, (st["truePos"], st["distance"])
+    assert all(o.type == "state" for o in after_drag) and st["level"] == "safe", "a drag while paused fired something"
+
+    sim.control("control.replay", {"action": "play"})
+    sim.control("control.scenario", {"name": "deep_to_stairs"})      # the drag cancelled the scenario; run it again
+    outs = []
+    started = False
+    for _ in range(4000):
+        outs += sim.advance()
+        started = started or sim.scenario is not None
+        if started and sim.scenario is None:
+            break
+    logs = [o.payload["type"] for o in outs if o.type == "log.event" and o.payload["type"] in EPISODE_LOGS]
+    assert logs[-4:] == ["guide_voice", "wake_prompt", "breach", "caregiver_alerted"], logs
+
+    # Pause mid-walk, then play: the same walk continues and finishes.
+    sim.control("control.scenario", {"name": "redirect_works"})
+    for _ in range(3000):
+        sim.advance()
+        if not sim.gate.in_bed and sim.watch.pos[0] > 4.0:
+            break
+    sim.control("control.replay", {"action": "pause"})
+    pos = sim.watch.pos
+    for _ in range(30):
+        sim.advance()
+    assert sim.watch.pos == pos and sim.scenario is not None
+    sim.control("control.replay", {"action": "play"})
+    outs = []
+    for _ in range(4000):
+        outs += sim.advance()
+        if sim.scenario is None:
+            break
+    logs = [o.payload["type"] for o in outs if o.type == "log.event" and o.payload["type"] in EPISODE_LOGS]
+    assert logs[-1] == "returned_to_bed", logs
+    print("ok replay pause freezes everything (5 s paused mid-walk); drag while paused -> distance "
+          f"{st['distance']} m, no events; play resumes the same walk")
+
+
 def write_fixture(name: str, frames: list[dict[str, Any]]) -> None:
     text = "[\n" + ",\n".join(json.dumps(f, separators=(",", ":"), ensure_ascii=False) for f in frames) + "\n]\n"
     (FIXTURES / name).write_text(text, encoding="utf-8", newline="\n")
@@ -171,6 +235,15 @@ def main() -> int:
             assert history["runId"] == reset["runId"] and "caregiver_alerted" in types and "awake_trip" in types, types
             assert all({"id", "type", "clock"} <= e.keys() for e in history["events"])
             print(f"ok /api/history: {len(types)} events in {history['runId']}")
+
+            # B8 (issue #5 C4): pausing the replay freezes the whole simulation.
+            # Over the WebSocket: "pause" is accepted and reported in state.
+            s.recording = False
+            s.send("control.replay", {"action": "pause"})
+            s.until(lambda m: m["type"] == "ack" and m["payload"]["for"] == "control.replay" and m["payload"]["ok"], "ack for pause")
+            s.until(lambda m: m["type"] == "state" and not m["payload"]["replay"]["playing"], "state with playing = false")
+            s.send("control.replay", {"action": "play"})
+            check_pause_freezes()
 
             if args.record:
                 print("recording fixtures:")
