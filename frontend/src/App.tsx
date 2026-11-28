@@ -67,7 +67,11 @@ export default function App() {
   const hazard = layout === "house" ? "stairs" : "balcony",
     zone = currentLayout?.zones.find((z) => z.id === st?.nearestZone?.id),
     guideAt = zone?.guideAt ?? 3,
-    wakeAt = zone?.wakeAt ?? 2;
+    wakeAt = zone?.wakeAt ?? 2,
+    // Zone tiers from the shared layout: caution zones only ever give gentle guidance (no prompt, no alert).
+    zoneTier: "safe" | "caution" | "danger" =
+      !zone ? "danger" : zone.kind === "green" ? "safe" : zone.risk === "caution" ? "caution" : "danger",
+    personName = data.profile?.userName || "Alex";
   const alert = data.alert,
     alertClock = alert?.clock,
     alertZone = alert?.zoneName;
@@ -750,6 +754,17 @@ export default function App() {
                           : "Monitoring"}
                   </strong>
                 </div>
+                {zone && zoneTier !== "safe" && (
+                  <div className="context-row" title={zone.hazard || undefined}>
+                    <span>Zone</span>
+                    <strong className={`zone-tier-text ${zoneTier}`}>
+                      {zone.name} · {zoneTier === "caution" ? "Caution" : "Danger"}
+                    </strong>
+                  </div>
+                )}
+                {zone?.hazard && zoneTier !== "safe" && (
+                  <p className="zone-hazard-note">{zone.hazard}</p>
+                )}
                 <div className="escalation">
                   <div className={active ? "completed" : ""}>
                     <span className="step-icon">
@@ -757,19 +772,41 @@ export default function App() {
                     </span>
                     <div>
                       <strong>Guide gently</strong>
-                      <small>Voice + path lighting · {guideAt} m</small>
+                      <small>
+                        Specific voice guidance + path lighting · {guideAt} m
+                      </small>
                     </div>
                   </div>
-                  <div className={!!st?.promptOpen ? "current" : ""}>
+                  <div
+                    className={
+                      zoneTier === "caution"
+                        ? "not-applicable"
+                        : st?.promptOpen
+                          ? "current"
+                          : ""
+                    }
+                  >
                     <span className="step-icon">
                       <Icon name="watch" size={12} />
                     </span>
                     <div>
                       <strong>Check in</strong>
-                      <small>Vibration + prompt · {wakeAt} m</small>
+                      <small>
+                        {zoneTier === "caution"
+                          ? "Not used in caution zones"
+                          : `Vibration + prompt · ${wakeAt} m`}
+                      </small>
                     </div>
                   </div>
-                  <div className={alert ? "alerted" : ""}>
+                  <div
+                    className={
+                      zoneTier === "caution" && !alert
+                        ? "not-applicable"
+                        : alert
+                          ? "alerted"
+                          : ""
+                    }
+                  >
                     <span className="step-icon">
                       <Icon name="bell" size={12} />
                     </span>
@@ -778,7 +815,9 @@ export default function App() {
                       <small>
                         {alert
                           ? "Demo alert triggered"
-                          : "On entering danger zone"}
+                          : zoneTier === "caution"
+                            ? "Only for danger zones"
+                            : "On entering the danger zone"}
                       </small>
                     </div>
                   </div>
@@ -898,15 +937,15 @@ export default function App() {
                             </>
                           ) : level === "guide" ? (
                             <>
-                              Let’s head
+                              Turn around.
                               <br />
-                              back to bed.
+                              Back to bed.
                             </>
                           ) : (
                             <>
                               Rest easy,
                               <br />
-                              Alex.
+                              {personName}.
                             </>
                           )}
                         </strong>
@@ -918,7 +957,7 @@ export default function App() {
                                 ? "Feedback paused"
                                 : "Vibration simulated"
                               : level === "guide"
-                                ? "Voice guidance"
+                                ? `Voice guidance · ${zone?.name || "nearby"}`
                                 : `${hr} bpm · Monitoring`}
                         </span>
                         {!ack && !!st?.promptOpen ? (
@@ -1205,7 +1244,7 @@ export default function App() {
             onKeyDown={(e) => {
               if (e.key === "Tab") {
                 const nodes =
-                  e.currentTarget.querySelectorAll<HTMLElement>("button,input");
+                  e.currentTarget.querySelectorAll<HTMLElement>("button,input,select");
                 const first = nodes[0],
                   last = nodes[nodes.length - 1];
                 if (e.shiftKey && document.activeElement === first) {
@@ -1255,6 +1294,27 @@ export default function App() {
                 checked={reduced}
                 onChange={(e) => setReduced(e.target.checked)}
               />
+            </label>
+            <label className="settings-row">
+              <span>
+                <strong>Recorded night</strong>
+                <small>Another held-out night starts a new run.</small>
+              </span>
+              <select
+                aria-label="Recorded night"
+                disabled={mock || !connected || data.nights.length < 2}
+                value={st?.replay.nightId || ""}
+                onChange={(e) => {
+                  send("control.night", { subjectId: e.target.value });
+                  setSettings(false);
+                }}
+              >
+                {data.nights.map((n) => (
+                  <option key={n.subjectId} value={n.subjectId}>
+                    {n.subjectId} · {((n.epochs * 30) / 3600).toFixed(1)} h
+                  </option>
+                ))}
+              </select>
             </label>
             <div className="settings-row">
               <span>
