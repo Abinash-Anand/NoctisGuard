@@ -131,6 +131,19 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] Contract change logged as `CONTRACT CHANGE:`; fixtures re-recorded; request added for the frontend.
     - [x] `bash scripts/verify.sh backend` passes.
 
+- [x] **B8 — Replay pause freezes the whole simulation** (issue #5 C4, added 2026-11-28)
+  - Depends on: B6
+  - Refs: issue #5 C4; `contracts/protocol.md` §3 `control.replay`
+  - Build: while the replay is paused, nothing advances: no walking, no scenario progress, no walk-clock timers (left-bed debounce,
+    voice repeats), no new epochs, no new interventions. `state` keeps flowing. `control.move` while paused moves the person and updates
+    the estimated position, nearest zone and distance shown in `state`, but the level and gate only update after `play`. Starting a
+    scenario starts playing. Sleep Mode pause (`control.mode pause`) is unchanged: the night runs, interventions are suppressed.
+  - Acceptance:
+    - [x] `smoke_ws.py`: pause in the middle of the `deep_to_stairs` walk → the true position, level, clock and log stay unchanged for
+      ≥ 2 s of ticks; a drag while paused updates `truePos`/`distance` with no new log events; after `play` the scenario finishes with
+      the full chain.
+    - [x] `bash scripts/verify.sh backend` passes; protocol §3 updated (`CONTRACT CHANGE:` behaviour, no new fields).
+
 ---
 
 ## Backend done when
