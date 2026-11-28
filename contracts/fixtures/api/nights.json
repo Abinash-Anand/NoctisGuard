@@ -4,20 +4,50 @@
     "epochs": 939,
     "startClock": "23:00",
     "isDemo": true,
-    "current": true
+    "current": true,
+    "moments": {
+      "deep": {
+        "epoch": 90,
+        "clock": "23:56:00"
+      },
+      "awake": {
+        "epoch": 448,
+        "clock": "02:55:30"
+      }
+    }
   },
   {
     "subjectId": "8692923",
     "epochs": 936,
     "startClock": "23:00",
     "isDemo": true,
-    "current": false
+    "current": false,
+    "moments": {
+      "deep": {
+        "epoch": 94,
+        "clock": "00:01:30"
+      },
+      "awake": {
+        "epoch": 580,
+        "clock": "04:04:30"
+      }
+    }
   },
   {
     "subjectId": "9618981",
     "epochs": 945,
     "startClock": "23:00",
     "isDemo": true,
-    "current": false
+    "current": false,
+    "moments": {
+      "deep": {
+        "epoch": 96,
+        "clock": "23:48:00"
+      },
+      "awake": {
+        "epoch": 637,
+        "clock": "04:18:30"
+      }
+    }
   }
 ]

@@ -187,6 +187,52 @@ def check_pause_freezes() -> None:
           f"{st['distance']} m, no events; play resumes the same walk")
 
 
+def check_jump_then_walk_by_hand() -> None:
+    """B9: control.jump → a checked moment at 1×, then the person is walked by hand (control.move every tick, as arrow
+    keys / dragging would). Deep-sleep moment → full chain; awake moment → awake trip, nothing fires. Synchronous."""
+    from app.main import PROFILE
+    from app.sim_loop import Simulation
+
+    path = [(1.6, 1.5), (5.0, 2.0), (6.0, 3.0), (6.0, 7.2)]
+    steps = []
+    for (ax, ay), (bx, by) in zip(path, path[1:]):
+        n = max(1, round(((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5 / 0.05))   # 0.05 m per tick = 0.5 m/s
+        steps += [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(1, n + 1)]
+
+    def walk(sim: Simulation) -> list[Any]:
+        outs: list[Any] = []
+        for x, y in steps + [steps[-1]] * 30:      # walk, then stand at the stairs for 3 s
+            outs += sim.control("control.move", {"x": x, "y": y})
+            outs += sim.advance()
+        return outs
+
+    sim = Simulation(PROFILE)
+    sim.control("control.jump", {"moment": "deep"})
+    st = sim.state().payload
+    assert st["replay"]["speed"] == 1.0 and st["replay"]["playing"] and st["gate"]["armed"] and st["gate"]["inBed"], st["replay"]
+    assert st["replay"]["epoch"] == sim.moment("deepEpoch") and st["latestPrediction"]["trueStage"] == "deep", st["replay"]
+    outs = walk(sim)
+    logs = [o.payload["type"] for o in outs if o.type == "log.event" and o.payload["type"] in EPISODE_LOGS]
+    assert logs == ["left_bed", "suspected_episode", "guide_voice", "wake_prompt", "breach", "caregiver_alerted"], logs
+
+    sim.control("control.jump", {"moment": "awake"})
+    assert sim.state().payload["latestPrediction"]["trueStage"] == "wake"
+    outs = walk(sim)
+    logs = [o.payload["type"] for o in outs if o.type == "log.event" and o.payload["type"] in EPISODE_LOGS]
+    assert logs == ["left_bed", "awake_trip"], logs
+    assert not any(o.type == "watch.command" and o.payload["command"] == "SPEAK" for o in outs)
+    assert not any(o.type == "caregiver.alert" for o in outs)
+
+    try:
+        sim.control("control.jump", {"moment": "lunch"})
+        raise AssertionError("unknown moment was accepted")
+    except ValueError:
+        pass
+    sim.control("control.scenario", {"name": "deep_to_stairs"})
+    assert sim.replay_speed == 60.0, "a scenario after a jump must restore the 60x replay"
+    print("ok jump + walk by hand: deep moment -> full chain; awake moment -> awake trip, nothing fires; speed 1x after jump")
+
+
 def write_fixture(name: str, frames: list[dict[str, Any]]) -> None:
     text = "[\n" + ",\n".join(json.dumps(f, separators=(",", ":"), ensure_ascii=False) for f in frames) + "\n]\n"
     (FIXTURES / name).write_text(text, encoding="utf-8", newline="\n")
@@ -244,6 +290,13 @@ def main() -> int:
             s.until(lambda m: m["type"] == "state" and not m["payload"]["replay"]["playing"], "state with playing = false")
             s.send("control.replay", {"action": "play"})
             check_pause_freezes()
+            check_jump_then_walk_by_hand()
+            nights = client.get("/api/nights").json()
+            cur = next(n for n in nights if n["current"])
+            assert set(cur["moments"]) == {"deep", "awake"} and cur["moments"]["deep"]["clock"], cur
+            s.send("control.jump", {"moment": "deep"})
+            s.until(lambda m: m["type"] == "ack" and m["payload"]["for"] == "control.jump" and m["payload"]["ok"], "ack for control.jump")
+            print("ok /api/nights moments:", cur["moments"])
 
             if args.record:
                 print("recording fixtures:")

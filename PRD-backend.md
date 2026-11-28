@@ -144,6 +144,17 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
       the full chain.
     - [x] `bash scripts/verify.sh backend` passes; protocol §3 updated (`CONTRACT CHANGE:` behaviour, no new fields).
 
+- [x] **B9 — Jump to a checked moment, then walk by hand** (asked by the backend dev, 2026-11-28)
+  - Depends on: B6
+  - Refs: `contracts/protocol.md` §3 `control.jump`, §4 `/api/nights` `moments`
+  - Build: `control.jump {moment: deep|awake}` → seek so the moment's epoch was just sent, person back in bed, replay playing at 1×;
+    `/api/nights` lists each night's `moments`; scenarios restore 60×; `/dev` console gets the two buttons, arrow keys and click-to-move.
+  - Acceptance:
+    - [x] Synchronous smoke check: jump deep + walk by `control.move` each tick → full chain; jump awake + same walk → `awake_trip`, no SPEAK,
+      no alert; speed 1× after jump, 60× after a scenario; unknown moment rejected. WebSocket: `/api/nights` moments + `control.jump` ack.
+    - [x] Live in `/dev`: jump to deep sleep, walk with arrow keys → suspected episode, wake prompt, breach.
+    - [x] `bash scripts/verify.sh backend` passes; protocol updated; request R4 for the frontend.
+
 ---
 
 ## Backend done when

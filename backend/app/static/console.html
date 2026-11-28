@@ -47,6 +47,11 @@
       <button data-send='{"type":"control.scenario","payload":{"name":"redirect_works"}}'>▶ Redirect works</button>
     </div>
     <div class="row">
+      <button data-send='{"type":"control.jump","payload":{"moment":"deep"}}'>⤓ Jump to deep sleep</button>
+      <button data-send='{"type":"control.jump","payload":{"moment":"awake"}}'>⤓ Jump to awake</button>
+      <span style="color:var(--muted);align-self:center">then walk Alex with the arrow keys or by dragging (night runs at 1×)</span>
+    </div>
+    <div class="row">
       <button data-send='{"type":"control.layout","payload":{"id":"house"}}'>House</button>
       <button data-send='{"type":"control.layout","payload":{"id":"flat"}}'>Flat</button>
       <button id="noise">Noise: off</button>
@@ -171,6 +176,26 @@ document.querySelectorAll("[data-send]").forEach(b => b.onclick = () => {
 });
 $("noise").onclick = () => send({ type: "control.noise", payload: { realistic: !noise } });
 $("night").onchange = (e) => send({ type: "control.night", payload: { subjectId: e.target.value } });
+// Walk Alex by hand: arrow keys (0.3 m per press) or click on the map → control.move (the backend does the rest).
+let lastTrue = null;
+const _showState = showState;
+showState = (st, clock) => { lastTrue = st.truePos; _showState(st, clock); };
+const STEP = { ArrowUp: [0, -0.3], ArrowDown: [0, 0.3], ArrowLeft: [-0.3, 0], ArrowRight: [0.3, 0] };
+// Fast key presses arrive before the next state update, so add them up locally; after a short pause
+// in typing, start again from the server's position (the backend is authoritative).
+let keyTarget = null, lastKeyAt = 0;
+window.addEventListener("keydown", (e) => {
+  if (!STEP[e.key] || !lastTrue || /INPUT|SELECT/.test(e.target.tagName)) return;
+  e.preventDefault();
+  const base = keyTarget && Date.now() - lastKeyAt < 400 ? keyTarget : lastTrue;
+  keyTarget = { x: +(base.x + STEP[e.key][0]).toFixed(2), y: +(base.y + STEP[e.key][1]).toFixed(2) };
+  lastKeyAt = Date.now();
+  send({ type: "control.move", payload: keyTarget });
+});
+$("map").addEventListener("click", (e) => {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("map").getScreenCTM().inverse());
+  send({ type: "control.move", payload: { x: +p.x.toFixed(2), y: +p.y.toFixed(2) } });
+});
 async function loadNights() {
   for (const n of await (await fetch("/api/nights")).json()) {
     const o = document.createElement("option");

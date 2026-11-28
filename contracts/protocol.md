@@ -91,13 +91,14 @@ message feed, caregiver card and live Morning Log**: it's a fresh night (`seq` k
 
 | `type` | `payload` |
 |---|---|
-| `control.move` | `{ x, y }`: drag the person (send at most ~20 per second) |
+| `control.move` | `{ x, y }`: drag or arrow keys move the person (send at most ~20 per second). For fast key presses, add the steps up locally instead of adding each to the last `state.truePos` (state can lag a few ticks) and resync from `state` after a short pause |
 | `control.scenario` | `{ name: "deep_to_stairs" \| "awake_trip" \| "redirect_works" }` |
 | `control.mode` | `{ mode: "auto" \| "manual_on" \| "off" \| "pause" }` |
 | `control.replay` | `{ action: "play" \| "pause" \| "seek" \| "speed", epoch?: int, speed?: number }`. **`pause` freezes the whole simulation** (added 2026-11-28, backend B8): no walking, no scenario progress, no timers (left-bed debounce, voice repeats), no epochs, no interventions; `state` keeps coming. A `control.move` while paused moves the person and updates `truePos`/`estPos`/`nearestZone`/`distance` at once, but `level` and `gate` only update after `play`. Starting a scenario starts playing. This is separate from Sleep Mode pause (`control.mode pause`), where the night runs but interventions are suppressed |
 | `control.layout` | `{ id: "house" \| "flat" }` |
 | `control.noise` | `{ realistic: bool }` |
 | `control.night` | `{ subjectId: string }`: switch to another recorded night from `GET /api/nights` (added 2026-11-28, backend B7). Starts a new run: the backend replies `ack`, then `hello` + `state` with the new `nightId`, replay paused at the night's first epoch, Sleep Mode back to auto. Layout and noise setting stay. Unknown id → `ack` with `ok: false` |
+| `control.jump` | `{ moment: "deep" \| "awake" }` (added 2026-11-28, backend B9): jump to the current night's checked moment (listed in `GET /api/nights` → `moments`), with the person back in bed, Sleep Mode history rebuilt and **the replay playing at 1×** so the moment stays current while the person is walked out of bed by hand (`control.move`). Getting up then gives `suspected_episode` (deep) or `awake_trip` (awake). Sends ⏩ predictions like any jump. Starting a scenario restores the 60× replay. Unknown moment → `ack ok: false` |
 | `watch.ack_awake` | `{}`: "I'm awake" pressed on the watch mock |
 
 ---
@@ -109,7 +110,7 @@ message feed, caregiver card and live Morning Log**: it's a fresh night (`seq` k
 | `GET /api/health` | `{ status: "ok" }` |
 | `GET /api/profile` | `Profile = { userName, caregiver: { name, relation }, layout }` |
 | `GET /api/layouts` | `Layout[]`, **exactly the contents of `contracts/layouts.json`** (the backend loads that file) |
-| `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo, current? }[]`. `isDemo`: the night has checked scenario moments (all exported nights do); `current`: the night the backend is playing now |
+| `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo, current?, moments? }[]`. `isDemo`: the night has checked scenario moments (all exported nights do); `current`: the night the backend is playing now; `moments`: `{ deep: {epoch, clock}, awake: {epoch, clock} }`, the checked moments `control.jump` goes to (the person gets up right after that epoch) |
 | `GET /api/metrics` | `{ source: "model" \| "none" \| "sample", kappa, sleepWakeAccuracy, sleepWakeBalancedAccuracy?, sleepWakeBaseline?, recall: {wake, light, deep}, labels, confusion: number[3][3], nSubjects, evalMethod }` — **show `sleepWakeBalancedAccuracy`, not `sleepWakeAccuracy`, as the headline**: about 91% of epochs are sleep, so always guessing "asleep" already scores `sleepWakeBaseline` (≈ 0.91) |
 | `GET /api/history?run=<id>` | `{ runId, events: LogEvent[] }` (latest run if `run` is omitted) |
 | `POST /api/reset` | `{ runId }`: starts a new run |

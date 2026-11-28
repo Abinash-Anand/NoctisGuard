@@ -176,3 +176,18 @@ DECISION: The first attempt tested the pause over the WebSocket, but at 20× the
           ~0.2 s real time, so it raced. The freeze is now tested on the Simulation directly; the WebSocket only checks the ack/state.
 DECISION: Per the merge rule agreed on issue #5, this goes to main only through a PR approved by the frontend teammate.
 NEXT: C1 (layouts from the PR #7 geometry + server-side collisions) once the single scale is agreed on issue #5.
+
+## 2026-11-28T21:05:00+01:00 · backend · manual (Claude in the desktop session) · B9
+DONE: control.jump {moment: deep|awake}: seek so the checked moment's epoch was just sent, person back in bed, Sleep Mode history rebuilt,
+      replay playing at 1× so the moment stays current while the person is walked out of bed by hand (control.move). Scenarios restore 60×.
+      /api/nights lists each night's moments {deep, awake: {epoch, clock}}. /dev console: "Jump to deep sleep" / "Jump to awake" buttons,
+      arrow keys (0.3 m, presses added up locally) and click-to-move on the map.
+CONTRACT CHANGE: (backward compatible) new client message control.jump; /api/nights gains optional `moments`; control.move row notes how to
+      handle fast key presses. fixtures/api/nights.json regenerated (moments for all three nights); other fixtures unchanged.
+REQUEST: R4 added for frontend (jump buttons with the moment clocks; arrow keys → control.move with locally accumulated steps).
+CHECKS: smoke check_jump_then_walk_by_hand() (synchronous): jump deep + control.move every tick along the hallway → left_bed,
+        suspected_episode, guide_voice, wake_prompt, breach, caregiver_alerted; jump awake + same walk → left_bed, awake_trip, no SPEAK,
+        no alert; speed 1× after jump, 60× after a scenario; unknown moment rejected. WebSocket: /api/nights moments, control.jump ack.
+        Live /dev: jump to deep sleep, arrow keys to the stairs → suspected episode, wake prompt, breach. verify.sh backend PASS.
+DECISION: First live try showed fast key presses being lost (each press added 0.3 m to a lagging state.truePos). The console now adds
+          presses up locally for 400 ms, then resyncs from the server; the protocol tells the frontend to do the same.
