@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NoctisGuard · backend console</title>
+<style>
+  :root { --bg:#0B1020; --panel:#121A2E; --border:#24304D; --text:#E6EAF2; --muted:#9AA6BF;
+          --safe:#3FB68B; --guide:#F5A524; --wake:#F0803C; --breach:#E5484D; --data:#6E9BFF; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--border); }
+  header h1 { font-size:16px; margin:0; }
+  .tag { font-size:12px; color:var(--muted); border:1px solid var(--border); border-radius:4px; padding:2px 6px; }
+  main { display:grid; grid-template-columns: 1.4fr 1fr; gap:12px; padding:12px; }
+  section { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+  button { background:#1A2440; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 10px; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--data); } button:focus-visible { outline:2px solid var(--data); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .big { font-size:28px; font-variant-numeric:tabular-nums; font-weight:600; }
+  .grid { display:grid; grid-template-columns: auto 1fr; gap:4px 12px; }
+  .grid div:nth-child(odd) { color:var(--muted); }
+  #feed { font:12px/1.5 ui-monospace, Consolas, monospace; height:300px; overflow:auto; margin:0; padding:0; list-style:none; }
+  #feed li { border-bottom:1px solid #1a2238; padding:2px 0; }
+  .ft { display:inline-block; min-width:120px; color:var(--data); }
+  .lvl-safe { color:var(--safe); } .lvl-guide { color:var(--guide); } .lvl-wake { color:var(--wake); } .lvl-breach { color:var(--breach); }
+  #caption { min-height:26px; color:var(--guide); font-weight:600; }
+  #alert { min-height:26px; color:var(--breach); font-weight:600; }
+  svg { width:100%; height:auto; background:#0E1528; border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NoctisGuard · backend console</h1>
+  <span class="tag">developer tool, not the product UI</span>
+  <span class="tag" id="conn">connecting…</span>
+  <span class="tag">clock <b id="clock">--:--:--</b> (illustrative)</span>
+</header>
+<main>
+  <section>
+    <h2>Home (simulated) · grey ring = true position · dot = estimated from beacons</h2>
+    <div class="row">
+      <button data-send='{"type":"control.replay","payload":{"action":"play"}}'>▶ Start night</button>
+      <button data-send='{"type":"control.replay","payload":{"action":"pause"}}'>❚❚ Pause replay</button>
+      <button data-send='{"type":"control.scenario","payload":{"name":"deep_to_stairs"}}'>▶ Deep sleep → danger</button>
+      <button data-send='{"type":"control.scenario","payload":{"name":"awake_trip"}}'>▶ Awake trip</button>
+      <button data-send='{"type":"control.scenario","payload":{"name":"redirect_works"}}'>▶ Redirect works</button>
+    </div>
+    <div class="row">
+      <button data-send='{"type":"control.layout","payload":{"id":"house"}}'>House</button>
+      <button data-send='{"type":"control.layout","payload":{"id":"flat"}}'>Flat</button>
+      <button id="noise">Noise: off</button>
+      <button data-send='{"type":"control.mode","payload":{"mode":"auto"}}'>Mode auto</button>
+      <button data-send='{"type":"control.mode","payload":{"mode":"off"}}'>Mode off</button>
+      <button data-send='{"type":"watch.ack_awake","from":"watch","payload":{}}'>⌚ I'm awake</button>
+      <label><input type="checkbox" id="voice" checked> speak voice</label>
+    </div>
+    <svg id="map" viewBox="0 0 12 8"></svg>
+    <div id="caption"></div>
+    <div id="alert"></div>
+  </section>
+  <section>
+    <h2>Live state</h2>
+    <div class="row" style="align-items:baseline; gap:16px">
+      <div>level <div class="big" id="level">–</div></div>
+      <div>distance <div class="big" id="dist">–</div></div>
+    </div>
+    <div class="grid">
+      <div>Sleep Mode</div><div id="mode">–</div>
+      <div>Gate</div><div id="gate">–</div>
+      <div>Predicted stage</div><div id="pred">–</div>
+      <div>Lab-scored stage</div><div id="lab">–</div>
+      <div>Replay</div><div id="replay">–</div>
+      <div>Scenario</div><div id="scen">–</div>
+      <div>Watch prompt</div><div id="prompt">–</div>
+    </div>
+    <h2 style="margin-top:12px">Messages (newest first, state/ack hidden)</h2>
+    <ul id="feed"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, layouts = {}, layoutId = null, noise = false;
+const COLORS = { green: "#3FB68B", danger: "#E5484D" };
+
+async function loadLayouts() {
+  (await (await fetch("/api/layouts")).json()).forEach(l => layouts[l.id] = l);
+}
+function drawMap(st) {
+  const l = layouts[st.layoutId]; if (!l) return;
+  const svg = $("map");
+  if (layoutId !== l.id) {
+    layoutId = l.id;
+    svg.setAttribute("viewBox", `0 0 ${l.widthM} ${l.heightM}`);
+    let s = "";
+    for (const r of l.rooms) s += `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="#24304D" stroke-width="0.04"/><text x="${r.x+0.12}" y="${r.y+0.32}" font-size="0.25" fill="#9AA6BF">${r.name}</text>`;
+    for (const z of l.zones) {
+      if (z.kind === "danger") for (const [d, c] of [[z.guideAt, "#F5A524"], [z.wakeAt, "#F0803C"]])
+        s += `<rect x="${z.x-d}" y="${z.y-d}" width="${z.w+2*d}" height="${z.h+2*d}" rx="${d}" fill="none" stroke="${c}" stroke-width="0.03" stroke-dasharray="0.12 0.1" opacity="0.6"/>`;
+      s += `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" fill="${COLORS[z.kind]}" opacity="0.35"/><text x="${z.x+0.08}" y="${z.y+z.h/2+0.09}" font-size="0.26" fill="#E6EAF2">${z.name}</text>`;
+    }
+    for (const b of l.beacons) s += `<circle cx="${b.x}" cy="${b.y}" r="0.09" fill="#6E9BFF"/>`;
+    s += `<line id="path" stroke="#F5A524" stroke-width="0.05" stroke-dasharray="0.15 0.1" visibility="hidden"/><circle id="true" r="0.22" fill="none" stroke="#9AA6BF" stroke-width="0.05"/><circle id="est" r="0.16" fill="#E6EAF2"/>`;
+    svg.innerHTML = s;
+  }
+  const bed = l.zones.find(z => z.id === l.bedZoneId);
+  $("true").setAttribute("cx", st.truePos.x); $("true").setAttribute("cy", st.truePos.y);
+  $("est").setAttribute("cx", st.estPos.x); $("est").setAttribute("cy", st.estPos.y);
+  const p = $("path");
+  p.setAttribute("x1", st.estPos.x); p.setAttribute("y1", st.estPos.y);
+  p.setAttribute("x2", bed.x + bed.w / 2); p.setAttribute("y2", bed.y + bed.h / 2);
+  p.setAttribute("visibility", st.pathLight ? "visible" : "hidden");
+}
+function showState(st, clock) {
+  $("clock").textContent = clock;
+  $("level").textContent = st.level; $("level").className = "big lvl-" + st.level;
+  $("dist").textContent = st.distance == null ? "–" : st.distance.toFixed(1) + " m";
+  $("mode").textContent = st.mode.status + (st.mode.resumeAt ? ` (until ${st.mode.resumeAt})` : "");
+  $("gate").textContent = `${st.gate.armed ? "armed" : "not armed"} · ${st.gate.decision} · ${st.gate.inBed ? "in bed/green zone" : "OUT of bed"}`;
+  const pr = st.latestPrediction;
+  $("pred").textContent = pr ? `${pr.stage}${pr.source === "oracle" ? " (lab-scored, model pending)" : ` (wake ${pr.pWake} · light ${pr.pLight} · deep ${pr.pDeep})`}` : "–";
+  $("lab").textContent = pr ? pr.trueStage : "–";
+  $("replay").textContent = `${st.replay.nightId} · epoch ${st.replay.epoch}/${st.replay.totalEpochs} · ${st.replay.playing ? "playing" : "paused"} at ${st.replay.speed}×`;
+  $("scen").textContent = st.scenario ? `${st.scenario.name}: ${st.scenario.step}` : "–";
+  $("prompt").textContent = st.promptOpen ? "\"Are you awake?\" showing" : "–";
+  $("noise").textContent = "Noise: " + (st.noise ? "realistic" : "off"); noise = st.noise;
+  drawMap(st);
+}
+function feed(m) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="ft">${m.clock} ${m.from}→${m.to}</span> ${m.summary.replace(/</g, "&lt;")}`;
+  $("feed").prepend(li);
+  while ($("feed").children.length > 60) $("feed").lastChild.remove();
+}
+function onMessage(m) {
+  if (m.type === "state") return showState(m.payload, m.clock);
+  if (m.type === "ack") return;
+  feed(m);
+  if (m.type === "watch.command") {
+    const c = m.payload;
+    if (c.command === "SPEAK") {
+      $("caption").textContent = "🔊 " + c.text;
+      if ($("voice").checked && "speechSynthesis" in window) {
+        speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c.text); u.rate = 0.85; u.pitch = 0.9; speechSynthesis.speak(u);
+      }
+    }
+    if (c.command === "STOP_SPEECH") { $("caption").textContent = ""; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  }
+  if (m.type === "caregiver.alert") $("alert").textContent = `📱 Caregiver ${m.payload.caregiverName}: ${m.payload.userName} is at the ${m.payload.zoneName}, ${m.payload.clock}`;
+  if (m.type === "hello") { $("alert").textContent = ""; $("caption").textContent = ""; }
+}
+function send(obj) {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ from: "ui", to: "server", clock: "", seq: 0, summary: "", ...obj }));
+}
+function connect() {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onopen = () => $("conn").textContent = "connected";
+  ws.onclose = () => { $("conn").textContent = "reconnecting…"; setTimeout(connect, 1000); };
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+}
+document.querySelectorAll("[data-send]").forEach(b => b.onclick = () => {
+  const msg = JSON.parse(b.dataset.send);
+  if (msg.type === "control.scenario" || msg.type === "watch.ack_awake") $("alert").textContent = "";
+  send(msg);
+});
+$("noise").onclick = () => send({ type: "control.noise", payload: { realistic: !noise } });
+loadLayouts().then(connect);
+</script>
+</body>
+</html>

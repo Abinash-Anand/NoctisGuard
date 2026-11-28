@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 from .cloud_side.history import History
@@ -97,6 +98,12 @@ def _rt() -> Runtime:
     if not hasattr(app.state, "runtime"):
         app.state.runtime = Runtime()
     return app.state.runtime
+
+
+@app.get("/dev", include_in_schema=False)
+def dev_console() -> FileResponse:
+    """Developer console: watch the backend work without the real front end (not the product UI)."""
+    return FileResponse(APP_DIR / "static" / "console.html")
 
 
 @app.get("/api/health")
