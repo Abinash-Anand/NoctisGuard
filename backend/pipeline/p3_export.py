@@ -89,6 +89,7 @@ def export_night(sid: str, df: pd.DataFrame) -> dict:
         "hrMean": round(float(r.hrMean), 2), "hrStd": round(float(r.hrStd), 3),
         "motionStd": round(float(r.motionStd), 6), "motionMeanAbsDiff": round(float(r.motionMeanAbsDiff), 6),
         "steps": int(r.steps), "trueStage": STAGE_TO_CLASS[int(r.stage)],
+        "psgStage": {0:"W",1:"N1",2:"N2",3:"N3",5:"REM"}[int(r.stage)],
     } for i, r in enumerate(df.itertuples(index=False))]
     return {"subjectId": sid, "epochSec": 30, "startClock": START_CLOCK, "epochs": epochs}
 
@@ -141,6 +142,7 @@ def main() -> int:
     (DATA_DIR / "demo_moments.json").write_text(json.dumps(demo, indent=2) + "\n", encoding="utf-8")
     joblib.dump({"model": model, "features": FEATURE_COLUMNS, "classes": list(model.classes_),
                  "trainedOn": sorted(train_ids), "heldOut": candidates, "sklearn": sklearn.__version__,
+                 "preprocessing": "past-only-ffill-v1",
                  "createdAt": dt.datetime.now().isoformat(timespec="seconds")}, DATA_DIR / "model.joblib")
     print("demo_moments.json:", json.dumps(demo))
     print(f"model.joblib written ({len(train_ids)} training subjects, demo subjects excluded)")

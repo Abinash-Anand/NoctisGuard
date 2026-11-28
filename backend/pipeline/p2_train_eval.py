@@ -32,6 +32,7 @@ def main() -> int:
     recall = recall_score(y, oof, labels=CLASSES, average=None)
     metrics = {
         "source": "model",
+        "preprocessing": "past-only-ffill-v1",
         "kappa": round(float(cohen_kappa_score(y, oof)), 3),
         "sleepWakeAccuracy": round(float((awake_true == awake_pred).mean()), 3),
         # Optional (protocol §4): plain accuracy is misleading because ~91% of epochs are sleep.
