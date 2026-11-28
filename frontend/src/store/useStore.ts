@@ -11,6 +11,10 @@ import type {
   Alert,
 } from "../types";
 export const mock = new URLSearchParams(location.search).get("mock") === "1";
+const dismissKey = `noctisguard:${mock ? "mock" : "live"}:dismissed-caregiver-alert`;
+function savedDismissal() {
+  try { return sessionStorage.getItem(dismissKey) || ""; } catch { return ""; }
+}
 type Store = {
   state: State | null;
   clock: string;
@@ -23,6 +27,9 @@ type Store = {
   logs: LogEvent[];
   feed: Envelope[];
   alert: Alert | null;
+  alertId: string;
+  dismissedAlertId: string;
+  dismissAlert: () => void;
   connected: boolean;
   error: string;
   voice: string;
@@ -44,6 +51,14 @@ export const useStore = create<Store>((set, get) => ({
   logs: [],
   feed: [],
   alert: null,
+  alertId: "",
+  dismissedAlertId: savedDismissal(),
+  dismissAlert: () => {
+    const id = get().alertId;
+    if (!id) return;
+    set({ dismissedAlertId: id });
+    try { sessionStorage.setItem(dismissKey, id); } catch { /* This phone can still dismiss in memory. */ }
+  },
   connected: false,
   error: "",
   voice: "",
@@ -61,6 +76,7 @@ export const useStore = create<Store>((set, get) => ({
         logs: [],
         feed: [],
         alert: null,
+        alertId: "",
         voice: "",
         vibration: [],
         beaconAck: null,
@@ -108,7 +124,10 @@ export const useStore = create<Store>((set, get) => ({
         });
       if (p.command === "SHOW_PROMPT" && !p.open) set({ vibration: [] });
     }
-    if (m.type === "caregiver.alert") set({ alert: m.payload });
+    if (m.type === "caregiver.alert") {
+      const episodeId = [...get().logs].reverse().find(e => e.type === "breach")?.episodeId;
+      set({ alert: m.payload, alertId: `${get().runId}:${episodeId || `${m.payload.clock}:${m.payload.zoneId}`}` });
+    }
     if (m.type === "log.event")
       set({
         logs: [...get().logs.filter((e) => e.id !== m.payload.id), m.payload],
