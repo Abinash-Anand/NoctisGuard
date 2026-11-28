@@ -177,6 +177,15 @@ DECISION: The first attempt tested the pause over the WebSocket, but at 20× the
 DECISION: Per the merge rule agreed on issue #5, this goes to main only through a PR approved by the frontend teammate.
 NEXT: C1 (layouts from the PR #7 geometry + server-side collisions) once the single scale is agreed on issue #5.
 
+## 2026-11-28 · backend · Codex user-authorized integration
+DONE: Shared collision geometry/routes, revisioned persistent beacons, timeline/bootstrap metadata, episode recovery, UUID runs and truthful event semantics. Retained Claude B8 pause fix. Added regression checks to existing smoke script.
+DECISION: User directly expanded Codex scope to backend integration while Claude is away; feature branch only, Claude final review required.
+CONTRACT CHANGE: Optional state beacons/revision/episode/stageBefore; epoch t/PSG; timeline API; beacon control/reset; shared solids/routes/render scale; causal preprocessing marker. Protocol v1 additive, documented in protocol.md §7 and recorded fixtures.
+SCIENCE: Downloaded public Sleep-Accel, reran p1/p2/p3 with past-only fill. 30/31 retained subjects, 25,805 epochs; GroupKFold(5) kappa .476, balanced sleep/wake .769, plain baseline .915. Final model trained on 27; 5797046/8692923/9618981 held out. Raw data never staged.
+CHECKS: Unit tests 7/7, full recording smoke including both layouts and acknowledgement PASS; native verify.ps1 all PASS. Tested on Python 3.14 with pinned requirements; validate Python 3.12 before merge.
+NEXT: Claude review R4 and contracts/INTEGRATION_REVIEW.md; do not merge main automatically.
+
+
 ## 2026-11-28T21:05:00+01:00 · backend · manual (Claude in the desktop session) · B9
 DONE: control.jump {moment: deep|awake}: seek so the checked moment's epoch was just sent, person back in bed, Sleep Mode history rebuilt,
       replay playing at 1× so the moment stays current while the person is walked out of bed by hand (control.move). Scenarios restore 60×.
