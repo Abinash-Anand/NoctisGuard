@@ -109,7 +109,7 @@ message feed, caregiver card and live Morning Log**: it's a fresh night (`seq` k
 |---|---|
 | `GET /api/health` | `{ status: "ok" }` |
 | `GET /api/profile` | `Profile = { userName, caregiver: { name, relation }, layout }` |
-| `GET /api/layouts` | `Layout[]`, **exactly the contents of `contracts/layouts.json`** (the backend loads that file) |
+| `GET /api/layouts` | `Layout[]` from `contracts/layouts.json`, with saved per-layout beacons and `beaconsRevision` overlaid from SQLite |
 | `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo, current?, moments? }[]`. `isDemo`: the night has checked scenario moments (all exported nights do); `current`: the night the backend is playing now; `moments`: `{ deep: {epoch, clock}, awake: {epoch, clock} }`, the checked moments `control.jump` goes to (the person gets up right after that epoch) |
 | `GET /api/metrics` | `{ source: "model" \| "none" \| "sample", kappa, sleepWakeAccuracy, sleepWakeBalancedAccuracy?, sleepWakeBaseline?, recall: {wake, light, deep}, labels, confusion: number[3][3], nSubjects, evalMethod }` — **show `sleepWakeBalancedAccuracy`, not `sleepWakeAccuracy`, as the headline**: about 91% of epochs are sleep, so always guessing "asleep" already scores `sleepWakeBaseline` (≈ 0.91) |
 | `GET /api/history?run=<id>` | `{ runId, events: LogEvent[] }` (latest run if `run` is omitted) |
@@ -156,3 +156,20 @@ for every jumped-over epoch (summary starts with ⏩), so the timeline stays com
 3. Breaking changes (rename/remove/change a field) need a new `protocolVersion`, a line in `REQUESTS.md` addressed to the frontend,
    and a separate commit merged to `main` before relying on it.
 4. The front end must ignore unknown fields and unknown message types (log them in dev only).
+
+## 7. Integration additions (2026-11-28; additive protocol v1)
+
+Implemented together on `codex/live-integration`, subject to Anand/Claude's final review. User authorization explicitly covers both tracks for this integration.
+
+- `state.beacons?: {id,name?,x,y,zoneId?}[]`, `state.beaconsRevision?: int`: authoritative applied configuration.
+- `state.episode?: {id,voiceIssued,promptIssued,caregiverAlerted} | null`: recovery snapshot, not a request to re-deliver device effects. Recover alert details from this run's history, matched to the current episode.
+- `state.gate.stageBefore?: Stage | null`: frozen pre-exit stage. A null value means no current excursion; do not substitute an older excursion's stage.
+- `watch.epoch.t?` and `server.prediction.t?`: seconds from study start. Use timestamps for chart positions; do not assume consecutive 30-second slots after missing/unscored data are removed.
+- `server.prediction.psgStage?: "W" | "N1" | "N2" | "N3" | "REM"`: raw PSG label when the exported night contains it. Never infer five labels from the three-class `trueStage`. Model `light` means non-deep (N1/N2/REM combined).
+- `GET /api/timeline?run=<id>` → `{runId,samples}`; each sample merges watch epoch and prediction fields for epochs already sent in the current run. An obsolete run returns HTTP 409. Clients ignore bootstrap results after a newer run/seek and merge with subsequent live samples.
+- `control.beacons {layoutId,baseRevision,beacons:[{id,name?,x,y}]}` and `control.beacons_reset {layoutId,baseRevision}` use the existing ack envelope. Wrong layout/stale revision/invalid configuration → `ok:false,error`, no mutation. Success applies one transaction and broadcasts the new state/revision. There must be 3–24 sensors with unique nonempty IDs, finite coordinates within the home, nonempty names, and at least one triangle of area ≥0.5 m². Revisions and pins persist per layout across reset/night change/restart.
+- Layout optional fields: `pxPerMeter`, `originPx:{x,y}`, `avatarRadiusM`, `solids:[{id,kind,x,y,w,h}]`, `routes:{to_danger:number[][],redirect:number[][]}`. All physical values are meters. This approved drawing uses 60 px/m uniformly in x/y and origin (35,30) inside its decorative SVG; the home is 12 × 7.2 m. Backend swept collision applies avatar radius to solids; layout/seek reset explicitly teleports to the spawn point.
+- Metrics/model metadata optional `preprocessing:"past-only-ffill-v1"`. Current regenerated model uses past-only gap filling and subject-separated evaluation. Metrics describe sleep staging, not sleepwalking detection or intervention effectiveness.
+- Compatibility semantics: `gate.inBed` means any green zone, and `returned_to_bed` means returned to a green zone (not necessarily a bed). `endedBy` is the strongest intervention issued; it does not establish cause of return.
+- Additional recorded fixtures: `flat_start`, `flat_awake`, `flat_redirect`, `flat_ack`. Mock controls without a corresponding recording (mode/speed/seek/noise/manual move/sensor edit) are disabled; real mode always sends the typed command.
+
