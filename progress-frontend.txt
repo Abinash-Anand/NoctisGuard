@@ -31,3 +31,9 @@ BROWSER: Live local voice onstart observed, gentle-pulse 1.2s observed; pause st
 SCIENCE: Past-only preprocessing rerun on public raw data, prefix-invariance check passed, model/metrics/3 held-out exports regenerated. Balanced accuracy 0.769; baseline plain accuracy 0.915; kappa 0.476. Raw data stays gitignored.
 HUMAN CHECK NEEDED: Actual speaker latency/hardware vibration on demo computer; Deep → pause/resume → alert → acknowledge; Auto again → Awake → Redirect → Flat; concurrent sensor editors; Python 3.12 model load; final Claude review before merge.
 NEXT: Anand/Claude review contracts/INTEGRATION_REVIEW.md and the integration PR. Existing preview on 5188 is unchanged; integrated app is 5173/8000.
+
+## 2026-11-28 · frontend · caregiver dismiss follow-up
+DONE: Added Dismiss alert in Sam's existing phone card. Dismissal silences that phone notification only; backend safety monitoring, Alex's watch feedback, incident history and recorded caregiver-alert status remain intact.
+DECISION: Presentation-only acknowledgement, no invented backend command or change to Claude's safety engine. Dismissal is scoped by run/episode and remembered in this browser tab's session storage, including reload/reconnect. A new incident has a different identity and can alert again. Other phones/tabs are unaffected.
+CHECKS: Strict TypeScript and production build PASS. Browser verified dismiss, continued watch prompt/vibration, and persistence across reload. No dashboard restyling or main changes.
+NEXT: Claude review this small PR #10 follow-up with the existing integration handoff.
