@@ -173,3 +173,31 @@ Implemented together on `codex/live-integration`, subject to Anand/Claude's fina
 - Compatibility semantics: `gate.inBed` means any green zone, and `returned_to_bed` means returned to a green zone (not necessarily a bed). `endedBy` is the strongest intervention issued; it does not establish cause of return.
 - Additional recorded fixtures: `flat_start`, `flat_awake`, `flat_redirect`, `flat_ack`. Mock controls without a corresponding recording (mode/speed/seek/noise/manual move/sensor edit) are disabled; real mode always sends the typed command.
 
+## 8. Zone tiers and spoken guidance (2026-11-28; additive, protocol v1)
+
+**Zones** (`contracts/layouts.json`, served by `GET /api/layouts`) gain optional fields:
+- `risk?: "caution" | "danger"` for `kind: "danger"` zones (omitted = `"danger"`). `kind: "green"` zones are safe and have no risk.
+  - **caution**: approaching within `guideAt` or stepping inside → level `guide` only (specific, gentle guidance). Never a wake prompt
+    or caregiver alert by itself.
+  - **danger**: `guide` within `guideAt`, `wake` within `wakeAt` (vibration + "Are you awake?"), inside → `breach` (caregiver alert,
+    once per episode). Unchanged from before.
+- `parentId?: string`: a zone nested inside another, e.g. the **Stove** (danger) inside the **Kitchen** (caution), or the **Bathtub**
+  (danger) inside the **Bathroom** (caution). The backend always follows the most severe zone; when two zones ask for the same level,
+  the one the person is closest to (or inside) wins.
+- `hazard?: string`: a short description for tooltips.
+- New categories: `bathtub`, `stove`, `electronics` (besides `bed`, `bathroom`, `stairs`, `exit`, `kitchen`, `balcony`, `custom`).
+
+Both homes now have: Bedroom (safe) · Bathroom (caution) ⊃ Bathtub (danger) · TV & sockets (caution) · Kitchen (caution) ⊃ Stove (danger)
+· Stairs (house) or Balcony Door (flat) (danger) · Front door (danger). Only the **Bedroom** is green, so an episode ends only back there;
+the bathroom is no longer a safe zone (wet floor). `state.nearestZone` / `distance` name the zone in charge while guidance is active,
+otherwise the nearest danger-tier zone (straight-line distance; walls are not considered).
+
+**Spoken guidance** (`watch.command SPEAK`, `payload.text`) is no longer one fixed sentence. The backend picks a calm, specific line:
+- first guidance near a zone names the hazard and gives directions from the current room, e.g. *"Alex, stop here, the stairs are just
+  ahead. Turn around slowly. Walk slowly back through the living room to your bedroom."*
+- repeats (every ≥ 6 s) alternate directions and a reminder; a different zone taking over is announced after a ≥ 4 s gap
+- wake level: *"Alex, stand still and hold the railing … You're safe. Are you awake?"*; breach: *"… Sam is coming to help you."*
+- stepping back toward safety: *"That's it, Alex. Keep walking slowly back to bed."*; back in the bedroom: *"Well done, Alex. Lie down
+  and rest now."* (this last line is not followed by STOP_SPEECH)
+Clients must speak/show `payload.text` as given and never assume a particular sentence. `SHOW_PROMPT.text` stays "Are you awake?".
+

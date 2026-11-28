@@ -626,9 +626,16 @@ h3 {
   background: #76b79b44;
   border: 1px solid #6c9d86;
 }
+.legend-box.caution {
+  background: #e3b04b33;
+  border: 1px dashed #edb65f;
+}
 .legend-box.danger {
   background: #c5756944;
   border: 1px solid #ac7065;
+}
+.zone-focus rect:first-of-type {
+  transition: fill-opacity 300ms ease, stroke-width 300ms ease;
 }
 .legend-beacon {
   width: 8px;

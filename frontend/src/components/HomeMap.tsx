@@ -1,6 +1,7 @@
 import React, { useRef, useMemo } from "react";
 import { Icon } from "./Icon";
 import type { Point, Level } from "../types";
+import { ZoneLayer } from "./ZoneLayer";
 import type { SensorPin } from "../sensors";
 import { returnPath, WALLS } from "../movement";
 function Plant({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
@@ -174,38 +175,6 @@ export function FloorPlan({
           <rect x="34" y="29" width="722" height="432" fill="url(#wood)" />
           <rect x="40" y="271" width="161" height="184" fill="url(#tile)" />
           <rect x="602" y="279" width="148" height="176" fill="url(#tile)" />
-          <rect
-            x="40"
-            y="35"
-            width="243"
-            height="216"
-            fill="#5a9c81"
-            opacity=".20"
-          />
-          <rect
-            x="40"
-            y="271"
-            width="161"
-            height="184"
-            fill="#58bda0"
-            opacity=".14"
-          />
-          <rect
-            x="604"
-            y="35"
-            width="146"
-            height="218"
-            fill="#c96c66"
-            opacity=".25"
-          />
-          <rect
-            x="610"
-            y="280"
-            width="139"
-            height="50"
-            fill="#d76c61"
-            opacity=".16"
-          />
           <rect
             x="75"
             y="65"
@@ -532,52 +501,7 @@ export function FloorPlan({
             Entry
           </text>
         </g>
-        <g>
-          <ellipse cx="668" cy="180" rx="137" ry="143" fill="url(#hazard)" />
-          <rect
-            x="581"
-            y="26"
-            width="173"
-            height="242"
-            rx="25"
-            fill="none"
-            stroke="#edb65f"
-            strokeWidth="1.3"
-            strokeDasharray="5 5"
-            opacity=".8"
-          />
-          <rect
-            x="608"
-            y="44"
-            width="136"
-            height="202"
-            rx="18"
-            fill="none"
-            stroke="#ee8674"
-            strokeWidth="1.2"
-            strokeDasharray="4 4"
-          />
-          <rect
-            x="623"
-            y="217"
-            width="113"
-            height="24"
-            rx="5"
-            fill="#643b36"
-            stroke="#c97567"
-            strokeWidth=".7"
-          />
-          <text
-            x="679"
-            y="233"
-            textAnchor="middle"
-            fill="#ffe5da"
-            fontSize="11"
-            fontWeight="650"
-          >
-            {layout === "house" ? "Stairs" : "Balcony"} · Danger
-          </text>
-        </g>
+        <ZoneLayer layout={layout} level={level} />
         {guidance && litPath && (
           <>
             <polyline

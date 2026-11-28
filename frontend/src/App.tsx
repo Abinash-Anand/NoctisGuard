@@ -678,6 +678,10 @@ export default function App() {
                     Safe zone
                   </span>
                   <span>
+                    <i className="legend-box caution" />
+                    Caution zone
+                  </span>
+                  <span>
                     <i className="legend-box danger" />
                     Danger zone
                   </span>

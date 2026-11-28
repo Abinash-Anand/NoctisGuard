@@ -34,7 +34,10 @@ class _Zone(_Rect):
     id: str
     name: str
     kind: Literal["green", "danger"]
-    category: Literal["bed", "bathroom", "stairs", "exit", "kitchen", "balcony", "custom"]
+    category: Literal["bed", "bathroom", "bathtub", "stairs", "exit", "kitchen", "stove", "balcony", "electronics", "custom"]
+    risk: Literal["caution", "danger"] | None = None   # for kind "danger"; omitted = "danger"
+    parentId: str | None = None                        # a zone nested inside another (e.g. stove inside kitchen)
+    hazard: str | None = None                          # short description for the UI
     guideAt: float | None = None
     wakeAt: float | None = None
 
@@ -65,8 +68,17 @@ class _Layout(BaseModel):
             f"{self.id}: start must be inside the bed zone"
         for z in self.zones:
             assert 0 <= z.x and 0 <= z.y and z.x + z.w <= self.widthM and z.y + z.h <= self.heightM, f"{z.id} outside the plan"
-            if z.kind == "danger":
+            if z.kind == "danger" and z.risk == "caution":
+                assert z.guideAt is not None and z.guideAt > 0, f"{z.id}: a caution zone needs guideAt > 0"
+            elif z.kind == "danger":
                 assert z.guideAt is not None and z.wakeAt is not None and z.guideAt > z.wakeAt > 0, f"{z.id}: needs guideAt > wakeAt > 0"
+            else:
+                assert z.risk is None, f"{z.id}: green zones have no risk tier"
+            if z.parentId is not None:
+                parent = zones.get(z.parentId)
+                assert parent is not None and parent.id != z.id, f"{z.id}: unknown parent {z.parentId}"
+                assert (parent.x - 0.01 <= z.x and z.x + z.w <= parent.x + parent.w + 0.01 and
+                        parent.y - 0.01 <= z.y and z.y + z.h <= parent.y + parent.h + 0.01), f"{z.id} must lie inside {parent.id}"
         assert len(self.beacons) >= 3, f"{self.id}: positioning needs at least 3 beacons"
         for b in self.beacons:
             assert 0 <= b.x <= self.widthM and 0 <= b.y <= self.heightM, f"beacon {b.id} outside the plan"

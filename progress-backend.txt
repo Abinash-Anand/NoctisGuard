@@ -200,3 +200,19 @@ CHECKS: smoke check_jump_then_walk_by_hand() (synchronous): jump deep + control.
         Live /dev: jump to deep sleep, arrow keys to the stairs → suspected episode, wake prompt, breach. verify.sh backend PASS.
 DECISION: First live try showed fast key presses being lost (each press added 0.3 m to a lagging state.truePos). The console now adds
           presses up locally for 400 ms, then resyncs from the server; the protocol tells the frontend to do the same.
+
+## 2026-11-28T22:30:00+01:00 · backend · manual (Claude in the desktop session) · zones + guidance (asked by the user)
+DONE: watch_side/guidance.py: calm, specific spoken lines per hazard category and level (first guidance names the hazard and gives
+      room-aware directions back to the bedroom; repeats alternate; wake/breach lines are safety-first; encouragement when stepping back;
+      "Well done…" on return). Safety engine: every hazard zone is evaluated; risk tiers caution (guide only) vs danger (guide → wake →
+      breach + caregiver); nested zones; most severe zone wins, then the closest; per-zone hysteresis; a new zone's line is said after a
+      4 s gap. layouts.json: Bedroom (safe), Bathroom (caution) ⊃ Bathtub (danger), TV & sockets (caution), Kitchen (caution) ⊃ Stove
+      (danger), Stairs/Balcony Door (danger), Front door (danger); bathroom is no longer green. Validator accepts risk/parentId/hazard.
+      Frontend: zones drawn from layout data (ZoneLayer) with tiers, labels, tooltips and the in-charge zone's guide/wake rings; legend
+      gains "Caution zone"; hard-coded stairs block and zone tints removed.
+CONTRACT CHANGE: (additive) zone risk/parentId/hazard + categories; SPEAK text is contextual; protocol §8.
+DECISION: Danger zones for solid furniture (stove, bathtub) are the floor strip in front of them, where a person actually stands.
+DECISION: Caution guideAt is small where the scenario routes pass nearby (kitchen 0.5 m, TV 0.3 m) so the stairs demo isn't interrupted.
+CHECKS: pytest 7 passed; smoke OK (all scenarios unchanged); manual walks: kitchen→stove and bathroom→bathtub give zone-specific voice,
+        wake prompt and caregiver alert at the right zone; redirect speaks encouragement and "Well done". Fixtures re-recorded.
+        Live UI: all zones drawn with tiers; stove highlighted with rings during an episode. verify.sh frontend PASS.
