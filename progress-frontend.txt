@@ -3,3 +3,11 @@
 # The loop scripts also append VERIFY FAILED / OWNERSHIP VIOLATION notes here.
 # Polish runs end their block with "POLISH_SCORE: <0-100>" as the last line.
 # ---------------------------------------------------------------------------
+
+## 2026-11-28 · frontend · manual · visual preview review PR
+DONE: Imported the existing user-reviewed NoctisGuard visual prototype into frontend/ for a draft review PR: dashboard, custom sensor pins and obstacle-aware movement. Added reviewer setup/integration notes.
+DECISION: User explicitly requested a new branch and PR; this authorizes Git publication outside the unattended loop. No main push or merge. Preserved the original checkout and running preview in separate directories.
+DECISION: This is a synthetic design preview, not F1–F5 completion. Preserve current appearance; backend integration and visible changes require coordination/user approval through issue #5. No backend or contract changes. R1–R3 remain open, including B7 night/reset hello handling.
+DECISION: Kept current prototype source and internal package/storage identifiers; local illustrative safety/scenario calculations must be replaced by authoritative backend state during agreed integration. Did not import the isolated prototype's separate test suite into the repository.
+CHECKS: Clean npm ci PASS; npm --prefix frontend run build (strict TypeScript + Vite) PASS. scripts/verify.sh frontend could not launch Git Bash in the sandbox (MSYS NtCreateDirectoryObject access denied); its frontend build command was run directly and passed. Backend integration/tests not run for this preview-only PR.
+NEXT: Anand/Claude review the draft and respond to issue #5 before coordinated integration; do not mark PRD tasks complete or merge as a live application.
