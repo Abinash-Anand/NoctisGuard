@@ -15,3 +15,24 @@ CHECKS: PRD B1 acceptance command → ok · extra: profile matches fixture, ack 
         /api/layouts, ws hello over a real socket · start.ps1 parses · bash scripts/verify.sh backend → PASS.
 NEXT: B2 (core decision logic + the 7 unit tests). B3 can also start (dataset is downloaded). Sync S1 is now possible:
       merge backend → main so the frontend can try the real /ws once.
+
+## 2026-11-28T14:55:00+01:00 · backend · manual (Claude in the desktop session) · B2
+DONE: Pure decision logic. watch_side/geometry.py (distance to a zone's nearest edge, inside, nearest danger);
+      watch_side/safety_engine.py (SafetyEngine: levels from each zone's guideAt/wakeAt, 0.3 m hysteresis, voice repeat ≤ 6 s,
+      caregiver alert once per episode, effects = protocol messages via Effect(type, to, summary, payload));
+      watch_side/sleep_gate.py (SleepGate: auto-arm ≥ 80% asleep over 10 min, 2-s left-bed debounce, get-up decision from the
+      last 5 min, predictions frozen while out of bed, auto-disarm after 10 min wake in bed, modes auto/manual_on/off/pause 10 min).
+      tests/test_safety_engine.py (3) + tests/test_sleep_gate.py (4).
+DECISION: "In bed" (gate.inBed) = inside ANY green zone (bed or bathroom), for both leaving and returning.
+DECISION: Get-up rule: awake_trip only if the last ≥ 2 min were predicted awake, or there's no sign of sleep (no deep, < 50% asleep);
+          otherwise suspected_episode. A 30–90 s "wake" right before getting up still counts as suspected, because sleepwalking starts
+          with a partial arousal from deep sleep that wrist data often scores as wake. (PLAN said "no 2+ wake epochs"; this is stricter on safety.)
+DECISION: Gate logs left_bed / suspected_episode / awake_trip (and returned_to_bed for awake trips); the engine logs returned_to_bed
+          with endedBy for suspected episodes. GateUpdate.episode_started / episode_ended tell the sim loop when to call
+          engine.start_episode / end_episode. Log payloads include "clock"; the sim loop adds "id".
+DECISION: Not armed when getting up → no decision and nothing logged (matches "Sleep Mode OFF: nothing logged except sleep_off").
+DECISION: endedBy is omitted when nothing fired during the episode (protocol enum has no "none").
+CHECKS: pytest 7 passed · purity grep: nothing · verify.sh backend PASS · extra: gate + engine walked along the 4 fixture paths
+        (deep_to_stairs, awake_trip, redirect_works, flat_balcony) → log sequences MATCH contracts/fixtures exactly.
+NEXT: B3 (dataset → per-epoch CSVs). For B6 wiring: per position tick call engine.step(...) then gate.update_position(...),
+      start/end the engine episode from the GateUpdate flags (this order reproduced the fixtures).

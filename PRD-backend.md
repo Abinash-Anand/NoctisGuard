@@ -30,7 +30,7 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] `cd backend && ../.venv/Scripts/python -c "from fastapi.testclient import TestClient; from app.main import app; import json; c=TestClient(app); assert c.get('/api/health').json()=={'status':'ok'}; assert c.get('/api/layouts').json()==json.load(open('../contracts/layouts.json')); ws=c.websocket_connect('/ws').__enter__(); m=ws.receive_json(); assert m['type']=='hello' and m['payload']['protocolVersion']==1 and {'from','to','clock','seq','summary','payload'}<=m.keys(); print('ok')"` prints `ok`.
     - [x] `bash scripts/verify.sh backend` passes.
 
-- [ ] **B2 — Core decision logic + the 7 unit tests**
+- [x] **B2 — Core decision logic + the 7 unit tests**
   - Depends on: B1
   - Refs: `PLAN.md` §6.2, §6.4, §11.1
   - Build (pure functions/classes, no I/O, no FastAPI imports):
@@ -42,9 +42,9 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
       (`suspected_episode` | `awake_trip`), freeze while out of bed, auto-disarm in bed after 10 min wake, manual `auto | manual_on | off | pause (10 min)`.
     - `tests/test_safety_engine.py` (3 tests) and `tests/test_sleep_gate.py` (4 tests), exactly as `PLAN.md` §11.1 lists.
   - Acceptance:
-    - [ ] `cd backend && ../.venv/Scripts/python -m pytest -q` → **7 passed**.
-    - [ ] `grep -nE "import (fastapi|sqlite3)|open\(" backend/app/watch_side/geometry.py backend/app/watch_side/safety_engine.py backend/app/watch_side/sleep_gate.py` finds nothing.
-    - [ ] `bash scripts/verify.sh backend` passes.
+    - [x] `cd backend && ../.venv/Scripts/python -m pytest -q` → **7 passed**.
+    - [x] `grep -nE "import (fastapi|sqlite3)|open\(" backend/app/watch_side/geometry.py backend/app/watch_side/safety_engine.py backend/app/watch_side/sleep_gate.py` finds nothing.
+    - [x] `bash scripts/verify.sh backend` passes.
 
 - [ ] **B3 — Dataset → per-epoch summaries**
   - Depends on: B1
