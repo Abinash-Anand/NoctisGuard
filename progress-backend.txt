@@ -106,3 +106,34 @@ DECISION: The RSSI model (TX −59 dBm, n = 2.2) lives in watch_side/positioning
 DECISION: VirtualWatch accepts the start position as {x, y} (layout format) or a tuple.
 NEXT: B6 (live backend: sim loop, sleep model, notifier, history, full API, scenarios, smoke test, re-record fixtures).
       Per tick: watch.tick → scan → positioner.update → engine.step(est) → gate.update_position(in green zone at est).
+
+## 2026-11-28T17:30:00+01:00 · backend · manual (Claude in the desktop session) · B6
+DONE: Live backend. watch_side/sleep_model.py (live predict on the epochs sent so far; predict_many for jumps; oracle fallback);
+      cloud_side/history.py (SQLite runs + events; NOCTIS_HISTORY_DB overrides the path); cloud_side/notifier.py;
+      sim_loop.py (synchronous, deterministic Simulation.advance() per 0.1-s tick + control()); scenarios.py (deep_to_stairs,
+      awake_trip, redirect_works; house and flat paths); main.py (Runtime with 10 Hz tick task, per-connection seq, broadcast,
+      history writes, all REST endpoints incl. /api/nights, /api/metrics, /api/history, POST /api/reset; NOCTIS_SIM_SPEEDUP);
+      tests/smoke_ws.py (+ --record). SleepGate gained fresh_copy() / put_in_bed(); Positioner gained smoothed().
+CHECKS: smoke_ws.py OK in ~4–14 s: night auto-arms during play; deep_to_stairs log order exact, SPEAK < VIBRATE/SHOW_PROMPT < alert,
+        one alert naming "Stairs"; awake_trip: no SPEAK, no alert; /api/history has the run's events; every message has all envelope
+        fields, a protocol type and seq +1. --record also checks redirect_works (ends returned_to_bed), flat → "Balcony Door", and
+        "I'm awake" (awake_confirmed, prompt closed, speech stopped, light off, paused).
+        Oracle: with model.joblib renamed the backend runs and latestPrediction.source == "oracle" (renamed back).
+        Live uvicorn at 1×: deep_to_stairs end to end in 24.3 s, ~9.2 states/s, 0 errors in the server log.
+        B1 acceptance still passes (runtime created lazily without lifespan). pytest 7 passed. verify.sh backend PASS (now incl. smoke).
+FIXTURES: contracts/fixtures/*.json and api/*.json re-recorded from the real backend. Field-by-field comparison against the hand-made
+        samples: NO differences for any message type, watch.command, state sub-objects or REST response. → No CONTRACT CHANGE needed.
+        night_start 22.9 s (auto-armed 23:32:00), deep_to_stairs 24.2 s, awake_trip 24.3 s, redirect_works 29.6 s, flat_balcony 17.7 s, ack_awake 0.4 s.
+        protocol.md §5 updated to say they're real recordings.
+REQUEST: R2 added for frontend (real backend starts with the replay paused → "Start night" must send control.replay play; ⏩ predictions after jumps).
+DECISION: Two clocks: walk_t (+0.1 s per tick; debounce, voice repeats) and night_t (replay; 60× in bed, 1× while walking or out of bed).
+          night_t starts at the first kept epoch (5797046's first 23 epochs were unscored, so its night starts at 23:11:30).
+DECISION: The replay starts paused until control.replay play (or a scenario). Scenarios respect the current Sleep Mode (OFF → nothing fires).
+DECISION: A jump (scenario or control.replay seek) rebuilds the gate silently from batch predictions (identical to live), teleports the
+          person to bed without a returned_to_bed log, sends ⏩ server.prediction for every jumped-over epoch, and logs auto_armed /
+          auto_disarmed only if arming changed.
+DECISION: state.rssi = the positioner's 1-s averaged signal per beacon (what the estimate used).
+DECISION: smoke_ws.py trims each scenario's frames to start at the server's ack for the request (messages queued from the previous
+          scenario don't belong to it); fixture times are normal-speed ms (1 state = 100 ms).
+NEXT: Backend MVP B1–B6 is done. Sync S2: merge backend → main (PR) so the frontend can run F5 against the real backend.
+      Then the PLAN §11.3 click-through together.

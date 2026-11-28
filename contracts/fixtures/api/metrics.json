@@ -1,13 +1,13 @@
 {
-  "source": "sample",
-  "kappa": 0.41,
-  "sleepWakeAccuracy": 0.88,
-  "sleepWakeBalancedAccuracy": 0.77,
-  "sleepWakeBaseline": 0.91,
+  "source": "model",
+  "kappa": 0.475,
+  "sleepWakeAccuracy": 0.917,
+  "sleepWakeBalancedAccuracy": 0.772,
+  "sleepWakeBaseline": 0.914,
   "recall": {
-    "wake": 0.52,
-    "light": 0.81,
-    "deep": 0.38
+    "wake": 0.596,
+    "light": 0.868,
+    "deep": 0.557
   },
   "labels": [
     "wake",
@@ -16,21 +16,21 @@
   ],
   "confusion": [
     [
-      260,
-      210,
-      30
+      1326,
+      876,
+      22
     ],
     [
-      180,
-      2900,
-      420
+      1200,
+      17398,
+      1454
     ],
     [
-      20,
-      410,
-      270
+      53,
+      1520,
+      1979
     ]
   ],
-  "nSubjects": 31,
+  "nSubjects": 30,
   "evalMethod": "GroupKFold(5) by subject"
 }

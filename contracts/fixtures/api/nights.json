@@ -1,8 +1,20 @@
 [
   {
-    "subjectId": "demo-A",
-    "epochs": 900,
+    "subjectId": "5797046",
+    "epochs": 939,
     "startClock": "23:00",
     "isDemo": true
+  },
+  {
+    "subjectId": "8692923",
+    "epochs": 936,
+    "startClock": "23:00",
+    "isDemo": false
+  },
+  {
+    "subjectId": "9618981",
+    "epochs": 945,
+    "startClock": "23:00",
+    "isDemo": false
   }
 ]

@@ -13,6 +13,7 @@ so the decision made when they got up stays frozen until they're back.
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -68,6 +69,19 @@ class SleepGate:
     def active(self) -> bool:
         """Should the safety engine guide right now?"""
         return self.armed and self.decision == "suspected_episode" and not self.in_bed
+
+    # --- replay jumps / layout switches --------------------------------------------------------
+    def fresh_copy(self) -> "SleepGate":
+        """Same settings and Sleep Mode, empty sleep history, person in bed. Used when the replay jumps:
+        the sim loop re-feeds the predictions up to the new point. Episode numbering continues."""
+        g = copy.copy(self)
+        g._history, g.auto_armed = [], False
+        g.put_in_bed()
+        return g
+
+    def put_in_bed(self) -> None:
+        """Move the person back into bed without logging (scenario start, layout switch)."""
+        self.in_bed, self.decision, self.stage_before, self.episode_id, self._out_since = True, "none", None, None, None
 
     # --- inputs ------------------------------------------------------------------------------
     def add_prediction(self, stage: str, p_deep: float, clock: str) -> GateUpdate:

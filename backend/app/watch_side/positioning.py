@@ -43,6 +43,10 @@ class Positioner:
             q.clear()
         self.estimate = None
 
+    def smoothed(self) -> dict[str, float]:
+        """Current averaged signal strength per beacon (dBm), as used for the last estimate."""
+        return {b: round(float(np.mean(q)), 1) for b, q in self._recent.items() if q}
+
     def update(self, rssi: Mapping[str, float]) -> tuple[float, float]:
         """Add one scan ({beaconId: dBm}) and return the current position estimate (x, y) in meters."""
         for bid, value in rssi.items():

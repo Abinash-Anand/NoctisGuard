@@ -124,21 +124,23 @@ Rectangles: `x, y` = top-left corner. Danger zones always carry `guideAt` / `wak
 
 | File | What happens |
 |---|---|
-| `night_start.json` | `hello`, then 40 epochs at 60× (20 s): stages light up, Sleep Mode auto-arms (`auto_armed`) |
+| `night_start.json` | `hello`, then about 45 epochs at 60× (≈ 23 s): stages fill in, Sleep Mode auto-arms (`auto_armed`) |
 | `deep_to_stairs.json` | Jump to deep sleep → get up → `suspected_episode` → voice (guide) → vibrate + prompt (wake) → caregiver alert (breach) |
 | `awake_trip.json` | Jump to an awake moment → same walk → `awake_trip`; no commands, no alert |
 | `redirect_works.json` | Deep sleep → get up → voice → turns back → `returned_to_bed` (`endedBy: "voice"`) |
 | `flat_balcony.json` | Switch to the flat → deep sleep → walk to the Balcony Door → full escalation |
 | `ack_awake.json` | Reply to `watch.ack_awake`: `awake_confirmed`, prompt closed, speech stopped, light off, Sleep Mode paused |
-| `api/*.json` | Sample REST responses. `metrics.json` has `"source": "sample"`, **not real numbers** |
+| `api/*.json` | REST responses recorded from the real backend (`metrics.json` has the real model's numbers, `"source": "model"`) |
 
 **Mock mode (front end, `?mock=1`):** don't open a WebSocket; play `night_start.json` on load. On `control.scenario`, play the matching fixture
 (`deep_to_stairs` → `deep_to_stairs.json`, or `flat_balcony.json` if the flat layout is selected). On `watch.ack_awake`, play
 `ack_awake.json`. On `control.layout`, switch the layout locally. Use the `t` offsets for timing. Serve REST calls from `fixtures/api/`.
 Show a visible **"MOCK DATA"** badge.
 
-**Status:** the current fixtures are **hand-made samples** made with the same rules as the backend.
-At sync point S2, the backend's `tests/smoke_ws.py --record` overwrites them with **real recordings** (same file names, same format).
+**Status:** since 2026-11-28 (backend B6) these are **real recordings** from the backend, made by `backend/tests/smoke_ws.py --record`
+(same file names and format as the earlier hand-made samples; every message type has exactly the same fields).
+Scenario fixtures start at the server's `ack` for the request. A scenario that jumps in the replay first sends `server.prediction`
+for every jumped-over epoch (summary starts with ⏩), so the timeline stays complete.
 
 ---
 

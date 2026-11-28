@@ -97,7 +97,7 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] Noise on (realistic mode): log the average error over 50 random points (no assert).
     - [x] `bash scripts/verify.sh backend` passes.
 
-- [ ] **B6 — Live backend: sim loop, model, alerts, history, full API, scenarios, smoke test + real fixtures**
+- [x] **B6 — Live backend: sim loop, model, alerts, history, full API, scenarios, smoke test + real fixtures**
   - Depends on: B4, B5
   - Refs: `PLAN.md` §6.1 (fallback), §6.5, §6.6; `contracts/protocol.md` (all of it)
   - Build:
@@ -111,13 +111,13 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - `tests/smoke_ws.py` (a plain script, not pytest): `TestClient`; runs `deep_to_stairs` and `awake_trip` (may raise the replay speed so the run
       takes < 60 s). With `--record`, it **overwrites `contracts/fixtures/*.json` and `contracts/fixtures/api/*.json` with real recordings** in the protocol §5 format.
   - Acceptance:
-    - [ ] `smoke_ws.py` exits 0 and checks: deep_to_stairs → `SPEAK` before `VIBRATE`/`SHOW_PROMPT` before `caregiver.alert`, log order
+    - [x] `smoke_ws.py` exits 0 and checks: deep_to_stairs → `SPEAK` before `VIBRATE`/`SHOW_PROMPT` before `caregiver.alert`, log order
       `left_bed, suspected_episode, guide_voice, wake_prompt, breach, caregiver_alerted`; awake_trip → `awake_trip`, **no** `SPEAK`, **no** `caregiver.alert`;
       `/api/history` returns the run's events; every message has all envelope fields and a `type` listed in the protocol.
-    - [ ] With `model.joblib` renamed, the backend still runs and `latestPrediction.source == "oracle"` (rename it back).
-    - [ ] `smoke_ws.py --record` was run; `git diff --stat contracts/fixtures` is logged; any field that differs from `protocol.md` is fixed in the code
+    - [x] With `model.joblib` renamed, the backend still runs and `latestPrediction.source == "oracle"` (rename it back).
+    - [x] `smoke_ws.py --record` was run; `git diff --stat contracts/fixtures` is logged; any field that differs from `protocol.md` is fixed in the code
       (or, if the protocol was wrong, logged as `CONTRACT CHANGE:` following protocol §6).
-    - [ ] Still 7 passed in pytest; `bash scripts/verify.sh backend` passes.
+    - [x] Still 7 passed in pytest; `bash scripts/verify.sh backend` passes.
 
 ---
 
