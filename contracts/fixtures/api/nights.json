@@ -1,0 +1,8 @@
+[
+  {
+    "subjectId": "demo-A",
+    "epochs": 900,
+    "startClock": "23:00",
+    "isDemo": true
+  }
+]

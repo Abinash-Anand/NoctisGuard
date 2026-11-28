@@ -1,0 +1,50 @@
+{
+  "runId": "run-1",
+  "events": [
+    {
+      "id": "ev1",
+      "type": "auto_armed",
+      "clock": "23:13:30"
+    },
+    {
+      "id": "ev2",
+      "type": "left_bed",
+      "clock": "00:10:04",
+      "episodeId": "ep1"
+    },
+    {
+      "id": "ev3",
+      "type": "suspected_episode",
+      "clock": "00:10:04",
+      "episodeId": "ep1",
+      "stageBefore": "deep"
+    },
+    {
+      "id": "ev4",
+      "type": "guide_voice",
+      "clock": "00:10:10",
+      "zoneName": "Stairs",
+      "distance": 3.0
+    },
+    {
+      "id": "ev5",
+      "type": "wake_prompt",
+      "clock": "00:10:12",
+      "zoneName": "Stairs",
+      "distance": 2.0
+    },
+    {
+      "id": "ev6",
+      "type": "breach",
+      "clock": "00:10:16",
+      "zoneName": "Stairs",
+      "distance": 0.0
+    },
+    {
+      "id": "ev7",
+      "type": "caregiver_alerted",
+      "clock": "00:10:16",
+      "zoneName": "Stairs"
+    }
+  ]
+}

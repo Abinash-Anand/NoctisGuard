@@ -1,0 +1,4 @@
+# progress-backend.txt — build log for the backend track (Sleepwalking Safety & Guidance System)
+# Append-only. Every agent run adds one block at the bottom (format: AGENTS.md §8).
+# The loop scripts also append VERIFY FAILED / OWNERSHIP VIOLATION notes here.
+# ---------------------------------------------------------------------------

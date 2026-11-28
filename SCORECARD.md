@@ -1,20 +1,22 @@
 # SCORECARD — Phase 2: UI/UX and demo polish (100 points)
 
-Used by `scripts/polish-loop.sh` after the MVP (`PRD.md` T1–T9) is done. **Target: ≥ 90.**
+**Frontend track only.** Used by `scripts/polish-loop.sh` (run by the frontend dev with Codex) after `PRD-frontend.md` F1–F5 are done.
+**Target: ≥ 90.**
 
 ## How to score (every polish run)
 1. Score **every** item below. Each item is worth its points in full, half (round down), or zero:
    - **Full:** fully met, and you can point to the evidence (a `file:line`, a command output, or a computed value such as a contrast ratio).
    - **Half:** partly met, or met in some places but not all.
    - **Zero:** not met, or you can't find evidence. **Don't give credit for things you can't verify.**
-2. Write the score table into your `progress.txt` block (`ID | points | evidence`).
+2. Write the score table into your `progress-frontend.txt` block (`ID | points | evidence`).
 3. Pick the **1–3 items with the biggest missing points that you can fix this run** and fix them.
 4. Re-score only the items you touched, then append `POLISH_SCORE: <total>` as the **last line** of your block.
 
 ## Polish rules
 - **UI/UX and demo polish only.** Don't change safety thresholds, gate rules, the model, the message protocol, or test files.
-  Backend changes are allowed only for display text (e.g. a human-readable summary field on messages).
-- Don't add libraries (no UI kits, no animation libraries, no chart libraries). Follow `AGENTS.md` §5.
+  **Never edit `backend/` or `contracts/`.** If an item needs a backend change (e.g. better message `summary` text), add a request to
+  `contracts/REQUESTS.md` and score the item on what the front end can do.
+- Don't add libraries (no UI kits, no animation libraries, no chart libraries). Follow `AGENTS.md` §6.
 - `bash scripts/verify.sh` must still pass. If it fails, the loop throws away the run's changes.
 - You can't see or hear the app. Judge from the code, the build output, and computed values. Be conservative.
 
@@ -32,7 +34,7 @@ Used by `scripts/polish-loop.sh` after the MVP (`PRD.md` T1–T9) is done. **Tar
 ## B. Visual design (20)
 | ID | Pts | Criterion |
 |---|---|---|
-| B1 | 5 | Palette exactly as `AGENTS.md` §5 via CSS variables; level colors identical in map, status, timeline, feed and log; no stray hard-coded colors |
+| B1 | 5 | Palette exactly as `AGENTS.md` §6 via CSS variables; level colors identical in map, status, timeline, feed and log; no stray hard-coded colors |
 | B2 | 5 | Consistent spacing (4/8 px scale), aligned panel edges, equal panel padding; no overflow or overlap at 1280 × 720 **and** 1920 × 1080 (check the CSS layout logic) |
 | B3 | 6 | Map craft: room outlines + labels, soft zone fills with names, beacon icons with 1–4 bars, true (hollow grey) vs estimated (solid) dots easy to tell apart, amber glow + dashed path to the bed, legend for dots and rings |
 | B4 | 4 | Watch mock looks like a watch (round or rounded face, strap hint, big prompt text); caregiver mock looks like a phone notification (frame, app name, time, message) |

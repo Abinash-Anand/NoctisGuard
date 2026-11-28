@@ -1,0 +1,34 @@
+{
+  "source": "sample",
+  "kappa": 0.41,
+  "sleepWakeAccuracy": 0.88,
+  "recall": {
+    "wake": 0.52,
+    "light": 0.81,
+    "deep": 0.38
+  },
+  "labels": [
+    "wake",
+    "light",
+    "deep"
+  ],
+  "confusion": [
+    [
+      260,
+      210,
+      30
+    ],
+    [
+      180,
+      2900,
+      420
+    ],
+    [
+      20,
+      410,
+      270
+    ]
+  ],
+  "nSubjects": 31,
+  "evalMethod": "GroupKFold(5) by subject"
+}

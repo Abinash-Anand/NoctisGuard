@@ -1,0 +1,8 @@
+{
+  "userName": "Alex",
+  "caregiver": {
+    "name": "Sam",
+    "relation": "partner"
+  },
+  "layout": "house"
+}

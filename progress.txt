@@ -1,5 +1,0 @@
-# progress.txt — build log for the Sleepwalking Safety & Guidance System
-# Append-only. Every agent run adds one block at the bottom (format: AGENTS.md §7).
-# The loop scripts also append VERIFY FAILED / CHECKPOINT notes here.
-# Polish runs end their block with "POLISH_SCORE: <0-100>" as the last line.
-# ---------------------------------------------------------------------------

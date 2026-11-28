@@ -1,0 +1,63 @@
+[
+  {
+    "id": "house",
+    "name": "House with Stairs",
+    "widthM": 12,
+    "heightM": 8,
+    "bedZoneId": "bed",
+    "start": { "x": 1.6, "y": 1.5 },
+    "rooms": [
+      { "name": "Bedroom", "x": 0, "y": 0, "w": 5, "h": 4 },
+      { "name": "Bathroom", "x": 0, "y": 4, "w": 3, "h": 4 },
+      { "name": "Hallway", "x": 5, "y": 0, "w": 2, "h": 8 },
+      { "name": "Kitchen & Living", "x": 7, "y": 0, "w": 5, "h": 5 },
+      { "name": "Entry", "x": 7, "y": 5, "w": 5, "h": 3 }
+    ],
+    "zones": [
+      { "id": "bed", "name": "Bed", "kind": "green", "category": "bed", "x": 0.5, "y": 0.5, "w": 2.2, "h": 2.0 },
+      { "id": "bathroom", "name": "Bathroom", "kind": "green", "category": "bathroom", "x": 0.3, "y": 4.5, "w": 2.4, "h": 3.0 },
+      { "id": "stairs", "name": "Stairs", "kind": "danger", "category": "stairs", "x": 5.0, "y": 6.6, "w": 2.0, "h": 1.4, "guideAt": 3.0, "wakeAt": 2.0 },
+      { "id": "front_door", "name": "Front Door", "kind": "danger", "category": "exit", "x": 11.2, "y": 5.8, "w": 0.8, "h": 1.6, "guideAt": 2.0, "wakeAt": 1.0 },
+      { "id": "kitchen", "name": "Kitchen Stove", "kind": "danger", "category": "kitchen", "x": 10.0, "y": 0.3, "w": 1.7, "h": 1.2, "guideAt": 2.0, "wakeAt": 1.0 }
+    ],
+    "beacons": [
+      { "id": "b_bed", "x": 1.6, "y": 1.5, "zoneId": "bed" },
+      { "id": "b_bathroom", "x": 1.5, "y": 6.0, "zoneId": "bathroom" },
+      { "id": "b_stairs", "x": 6.0, "y": 7.3, "zoneId": "stairs" },
+      { "id": "b_front_door", "x": 11.6, "y": 6.6, "zoneId": "front_door" },
+      { "id": "b_kitchen", "x": 10.8, "y": 0.9, "zoneId": "kitchen" },
+      { "id": "b_hall_1", "x": 6.0, "y": 2.0, "zoneId": null },
+      { "id": "b_hall_2", "x": 9.0, "y": 4.0, "zoneId": null }
+    ]
+  },
+  {
+    "id": "flat",
+    "name": "Flat without Stairs",
+    "widthM": 10,
+    "heightM": 7,
+    "bedZoneId": "bed",
+    "start": { "x": 1.5, "y": 1.4 },
+    "rooms": [
+      { "name": "Bedroom", "x": 0, "y": 0, "w": 4, "h": 4 },
+      { "name": "Bathroom", "x": 0, "y": 4, "w": 3, "h": 3 },
+      { "name": "Hallway", "x": 4, "y": 0, "w": 2, "h": 7 },
+      { "name": "Living & Kitchen", "x": 6, "y": 0, "w": 4, "h": 4 },
+      { "name": "Entry", "x": 6, "y": 4, "w": 4, "h": 3 }
+    ],
+    "zones": [
+      { "id": "bed", "name": "Bed", "kind": "green", "category": "bed", "x": 0.4, "y": 0.4, "w": 2.2, "h": 2.0 },
+      { "id": "bathroom", "name": "Bathroom", "kind": "green", "category": "bathroom", "x": 0.3, "y": 4.4, "w": 2.4, "h": 2.3 },
+      { "id": "front_door", "name": "Front Door", "kind": "danger", "category": "exit", "x": 9.3, "y": 5.0, "w": 0.7, "h": 1.5, "guideAt": 2.0, "wakeAt": 1.0 },
+      { "id": "balcony_door", "name": "Balcony Door", "kind": "danger", "category": "balcony", "x": 6.5, "y": 0.0, "w": 2.0, "h": 0.6, "guideAt": 2.0, "wakeAt": 1.0 },
+      { "id": "kitchen", "name": "Kitchen", "kind": "danger", "category": "kitchen", "x": 9.0, "y": 1.5, "w": 1.0, "h": 1.5, "guideAt": 2.0, "wakeAt": 1.0 }
+    ],
+    "beacons": [
+      { "id": "b_bed", "x": 1.5, "y": 1.4, "zoneId": "bed" },
+      { "id": "b_bathroom", "x": 1.5, "y": 5.5, "zoneId": "bathroom" },
+      { "id": "b_front_door", "x": 9.6, "y": 5.7, "zoneId": "front_door" },
+      { "id": "b_balcony_door", "x": 7.5, "y": 0.3, "zoneId": "balcony_door" },
+      { "id": "b_kitchen", "x": 9.5, "y": 2.2, "zoneId": "kitchen" },
+      { "id": "b_hall", "x": 5.0, "y": 3.5, "zoneId": null }
+    ]
+  }
+]

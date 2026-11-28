@@ -246,6 +246,7 @@ disarm/pause clears everything · back in any Green Zone ends the episode (recor
 - **Position tick, 10 Hz:** virtual watch moves the true position (drag or scenario) → beacon RSSI → positioning → gate (left-bed check) → safety engine → effects.
 - **Sleep tick, every replay epoch** (30 s of replay time = 0.5 s real time at 60×): virtual watch sends the next epoch → features → model → gate.
 - **Effects** become messages: watch commands go to the virtual watch (shown in the front end's watch mock); caregiver alerts go to the notifier; everything goes to history + the WebSocket.
+- **Replay speed:** 60× while the person is in bed; **1× while they're out of bed**, so walking and the clock match.
 - **Replay clock = system clock** for logs and alerts. Display time starts at 23:00 (illustrative; the dataset uses relative time).
 - **Same result every run:** noise off by default + a fixed random seed, so the demo buttons always play out identically.
 
@@ -261,6 +262,8 @@ disarm/pause clears everything · back in any Green Zone ends the episode (recor
 ---
 
 ## 7. Message protocol (WebSocket)
+
+> **The canonical, more detailed version is `contracts/protocol.md`.** If they differ, `contracts/protocol.md` wins.
 
 Envelope for **every** message (the front end's message feed prints these):
 ```json
@@ -518,3 +521,14 @@ the 3D view only displays. Budget: ≥ 1 hour. Skip if it's not 3:00 with everyt
 17. [ ] Rehearse twice
 
 **Credit line:** Walch, O., Huang, Y., Forger, D., & Goldstein, C. (2019). *Motion and heart rate from a wrist-worn wearable and labeled sleep from polysomnography* (v1.0.0). PhysioNet. ODC-By 1.0.
+
+---
+
+## 18. Two-developer workflow
+
+Two developers build in parallel on different machines: **backend** (Claude) and **frontend** (Codex). Each track has its own
+branch, task list (`PRD-backend.md`, `PRD-frontend.md`) and log (`progress-backend.txt`, `progress-frontend.txt`). They meet in
+`contracts/`: the message protocol, the home layouts and recorded message sequences (fixtures), so the front end can be built
+in mock mode (`?mock=1`) before the backend exists. Requests between tracks go through `contracts/REQUESTS.md`.
+Ownership, sync points (S0–S3) and loop rules are in `AGENTS.md`, which wins over this plan where they differ.
+

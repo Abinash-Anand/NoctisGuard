@@ -1,0 +1,9 @@
+[
+{"t":0,"msg":{"type":"ack","from":"server","to":"ui","clock":"00:10:00","seq":1,"summary":"ack watch.ack_awake","payload":{"for":"watch.ack_awake","ok":true}}},
+{"t":0,"msg":{"type":"log.event","from":"server","to":"ui","clock":"00:10:00","seq":2,"summary":"Person confirmed they are awake: pausing 10 min","payload":{"id":"ev401","type":"awake_confirmed","clock":"00:10:00"}}},
+{"t":0,"msg":{"type":"watch.command","from":"server","to":"watch","clock":"00:10:00","seq":3,"summary":"SHOW_PROMPT closed","payload":{"command":"SHOW_PROMPT","open":false}}},
+{"t":0,"msg":{"type":"watch.command","from":"server","to":"watch","clock":"00:10:00","seq":4,"summary":"STOP_SPEECH","payload":{"command":"STOP_SPEECH"}}},
+{"t":0,"msg":{"type":"watch.command","from":"server","to":"watch","clock":"00:10:00","seq":5,"summary":"PATH_LIGHT off","payload":{"command":"PATH_LIGHT","on":false}}},
+{"t":0,"msg":{"type":"log.event","from":"server","to":"ui","clock":"00:10:00","seq":6,"summary":"Sleep Mode paused for 10 min","payload":{"id":"ev402","type":"paused","clock":"00:10:00"}}},
+{"t":0,"msg":{"type":"state","from":"server","to":"ui","clock":"00:10:00","seq":7,"summary":"state","payload":{"layoutId":"house","truePos":{"x":6.0,"y":5.0},"estPos":{"x":6.0,"y":5.0},"rssi":{"b_bed":-75.5,"b_bathroom":-73.6,"b_stairs":-67.0,"b_front_door":-75.8,"b_kitchen":-76.6,"b_hall_1":-69.5,"b_hall_2":-70.0},"level":"safe","nearestZone":{"id":"stairs","name":"Stairs"},"distance":1.6,"gate":{"armed":true,"decision":"none","inBed":false},"mode":{"status":"paused","resumeAt":"00:20:00"},"replay":{"nightId":"demo-A","playing":true,"speed":1,"epoch":140,"totalEpochs":900},"latestPrediction":null,"noise":false,"scenario":null,"pathLight":false,"promptOpen":false}}}
+]
