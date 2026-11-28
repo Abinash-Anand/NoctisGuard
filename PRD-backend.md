@@ -63,7 +63,7 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] The plot exists. Describe in `progress-backend.txt` what it shows (does deep sleep cluster early in the night?).
     - [x] `bash scripts/verify.sh backend` passes.
 
-- [ ] **B4 — Features, training, evaluation, export**
+- [x] **B4 — Features, training, evaluation, export**
   - Depends on: B2, B3
   - Refs: `PLAN.md` §6.1, §11.2
   - Build:
@@ -78,11 +78,11 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
       model + `sleep_gate` → `backend/data/demo_moments.json` `{subjectId, deepEpoch, awakeEpoch}`; **assert** the gate gives `suspected_episode` at
       `deepEpoch` and `awake_trip` at `awakeEpoch`, and that demo subjects weren't in training.
   - Acceptance:
-    - [ ] Both scripts run without errors; all asserts pass.
-    - [ ] `metrics.json`, `model.joblib`, ≥ 2 `nights/*.json`, `demo_moments.json` exist.
-    - [ ] Metrics written to `progress-backend.txt` **as measured** (no tuning on demo subjects).
-    - [ ] `grep -rn "center=True" backend/` finds nothing.
-    - [ ] `bash scripts/verify.sh backend` passes.
+    - [x] Both scripts run without errors; all asserts pass.
+    - [x] `metrics.json`, `model.joblib`, ≥ 2 `nights/*.json`, `demo_moments.json` exist.
+    - [x] Metrics written to `progress-backend.txt` **as measured** (no tuning on demo subjects).
+    - [x] `grep -rn "center=True" backend/` finds nothing.
+    - [x] `bash scripts/verify.sh backend` passes.
 
 - [ ] **B5 — Virtual watch, beacon radio, positioning**
   - Depends on: B2

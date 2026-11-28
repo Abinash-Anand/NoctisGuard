@@ -1,0 +1,27 @@
+{
+  "subjectId": "5797046",
+  "deepEpoch": 90,
+  "awakeEpoch": 448,
+  "armedEpoch": 41,
+  "deepClock": "23:56:00",
+  "awakeClock": "02:55:30",
+  "others": [
+    {
+      "subjectId": "8692923",
+      "deepEpoch": 94,
+      "awakeEpoch": 580,
+      "armedEpoch": 37,
+      "deepClock": "00:01:30",
+      "awakeClock": "04:04:30"
+    },
+    {
+      "subjectId": "9618981",
+      "deepEpoch": 96,
+      "awakeEpoch": 637,
+      "armedEpoch": 37,
+      "deepClock": "23:48:00",
+      "awakeClock": "04:18:30"
+    }
+  ],
+  "note": "The person gets up right after deepEpoch / awakeEpoch. Clocks are illustrative (night starts 23:00)."
+}
