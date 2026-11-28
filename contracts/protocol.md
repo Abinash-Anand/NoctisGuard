@@ -31,8 +31,10 @@ The message feed shows every message **except** `state` and `ack`.
 
 ## 2. Backend → front end
 
-### `hello` (server → ui), sent once on connect
+### `hello` (server → ui), sent on connect and whenever a new run starts
 `{ protocolVersion: 1, runId: string, profile: Profile, layoutId: "house" | "flat", nightId: string }`
+A new run starts on `POST /api/reset` and on `control.night`. When a `hello` arrives on an open connection, **clear the timeline,
+message feed, caregiver card and live Morning Log**: it's a fresh night (`seq` keeps counting on the same connection).
 
 ### `state` (server → ui), full snapshot: on connect, then 10 Hz (2 Hz is fine while nothing moves)
 | Field | Type |
@@ -95,6 +97,7 @@ The message feed shows every message **except** `state` and `ack`.
 | `control.replay` | `{ action: "play" \| "pause" \| "seek" \| "speed", epoch?: int, speed?: number }` |
 | `control.layout` | `{ id: "house" \| "flat" }` |
 | `control.noise` | `{ realistic: bool }` |
+| `control.night` | `{ subjectId: string }`: switch to another recorded night from `GET /api/nights` (added 2026-11-28, backend B7). Starts a new run: the backend replies `ack`, then `hello` + `state` with the new `nightId`, replay paused at the night's first epoch, Sleep Mode back to auto. Layout and noise setting stay. Unknown id → `ack` with `ok: false` |
 | `watch.ack_awake` | `{}`: "I'm awake" pressed on the watch mock |
 
 ---
@@ -106,7 +109,7 @@ The message feed shows every message **except** `state` and `ack`.
 | `GET /api/health` | `{ status: "ok" }` |
 | `GET /api/profile` | `Profile = { userName, caregiver: { name, relation }, layout }` |
 | `GET /api/layouts` | `Layout[]`, **exactly the contents of `contracts/layouts.json`** (the backend loads that file) |
-| `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo }[]` |
+| `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo, current? }[]`. `isDemo`: the night has checked scenario moments (all exported nights do); `current`: the night the backend is playing now |
 | `GET /api/metrics` | `{ source: "model" \| "none" \| "sample", kappa, sleepWakeAccuracy, sleepWakeBalancedAccuracy?, sleepWakeBaseline?, recall: {wake, light, deep}, labels, confusion: number[3][3], nSubjects, evalMethod }` — **show `sleepWakeBalancedAccuracy`, not `sleepWakeAccuracy`, as the headline**: about 91% of epochs are sleep, so always guessing "asleep" already scores `sleepWakeBaseline` (≈ 0.91) |
 | `GET /api/history?run=<id>` | `{ runId, events: LogEvent[] }` (latest run if `run` is omitted) |
 | `POST /api/reset` | `{ runId }`: starts a new run |
@@ -135,7 +138,7 @@ Rectangles: `x, y` = top-left corner. Danger zones always carry `guideAt` / `wak
 **Mock mode (front end, `?mock=1`):** don't open a WebSocket; play `night_start.json` on load. On `control.scenario`, play the matching fixture
 (`deep_to_stairs` → `deep_to_stairs.json`, or `flat_balcony.json` if the flat layout is selected). On `watch.ack_awake`, play
 `ack_awake.json`. On `control.layout`, switch the layout locally. Use the `t` offsets for timing. Serve REST calls from `fixtures/api/`.
-Show a visible **"MOCK DATA"** badge.
+Show a visible **"MOCK DATA"** badge. Mock mode has only one night: disable the night picker (or ignore `control.night`).
 
 **Status:** since 2026-11-28 (backend B6) these are **real recordings** from the backend, made by `backend/tests/smoke_ws.py --record`
 (same file names and format as the earlier hand-made samples; every message type has exactly the same fields).

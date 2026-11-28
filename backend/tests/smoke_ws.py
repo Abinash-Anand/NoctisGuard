@@ -203,6 +203,34 @@ def main() -> int:
                 write_api("reset.json", reset)
                 print("  recorded api/*.json")
 
+            # B7: switch to another recorded night (a new run), and the full chain works there too.
+            other = next(n["subjectId"] for n in client.get("/api/nights").json() if not n["current"])
+            got: dict[str, Any] = {}
+
+            def keep(kind: str):
+                def check(m: dict[str, Any]) -> bool:
+                    if m["type"] == kind:
+                        got[kind] = m
+                        return True
+                    return False
+                return check
+            s.recording = False
+            s.send("control.night", {"subjectId": other})
+            s.until(lambda m: m["type"] == "ack" and m["payload"]["for"] == "control.night" and m["payload"]["ok"], "ack for control.night")
+            s.until(keep("hello"), "hello for the new run")
+            s.until(keep("state"), "state for the new run")
+            assert got["hello"]["payload"]["nightId"] == other, got["hello"]["payload"]
+            replay = got["state"]["payload"]["replay"]
+            assert replay["nightId"] == other and replay["epoch"] == 0 and not replay["playing"], replay
+            assert next(n for n in client.get("/api/nights").json() if n["current"])["subjectId"] == other
+            msgs = s.scenario("deep_to_stairs")
+            check_deep_to_stairs(msgs)
+            s.send("control.night", {"subjectId": "no-such-night"})
+            s.until(lambda m: m["type"] == "ack" and m["payload"]["for"] == "control.night" and got.update(bad=m) is None,
+                    "ack for the unknown night")
+            assert got["bad"]["payload"]["ok"] is False and "unknown night" in got["bad"]["payload"]["error"], got["bad"]["payload"]
+            print(f"ok night switch to {other}: new run {got['hello']['payload']['runId']}, deep_to_stairs:", logs_of(msgs))
+
     print(f"SMOKE OK in {time.time() - started:.1f} s")
     return 0
 

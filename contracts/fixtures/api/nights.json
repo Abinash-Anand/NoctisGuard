@@ -3,18 +3,21 @@
     "subjectId": "5797046",
     "epochs": 939,
     "startClock": "23:00",
-    "isDemo": true
+    "isDemo": true,
+    "current": true
   },
   {
     "subjectId": "8692923",
     "epochs": 936,
     "startClock": "23:00",
-    "isDemo": false
+    "isDemo": true,
+    "current": false
   },
   {
     "subjectId": "9618981",
     "epochs": 945,
     "startClock": "23:00",
-    "isDemo": false
+    "isDemo": true,
+    "current": false
   }
 ]

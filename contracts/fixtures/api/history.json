@@ -1,5 +1,5 @@
 {
-  "runId": "run-1795873864674",
+  "runId": "run-1795878083109",
   "events": [
     {
       "id": "ev1",
@@ -182,13 +182,13 @@
     {
       "id": "ev26",
       "type": "awake_confirmed",
-      "clock": "23:59:13",
+      "clock": "23:59:09",
       "episodeId": "ep5"
     },
     {
       "id": "ev27",
       "type": "paused",
-      "clock": "23:59:13"
+      "clock": "23:59:09"
     }
   ]
 }

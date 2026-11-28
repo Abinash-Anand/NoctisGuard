@@ -46,9 +46,22 @@ class Runtime:
         self.clients: dict[WebSocket, MessageFactory] = {}
         self.new_run()
 
-    def new_run(self) -> None:
-        self.sim = Simulation(PROFILE)
+    def new_run(self, night_id: str | None = None) -> None:
+        """Start a fresh run. Keeps the current layout and noise setting; night = the given one, else the current one."""
+        old = getattr(self, "sim", None)
+        if night_id is not None and night_id not in available_nights():
+            raise ValueError(f"unknown night {night_id!r}; available: {available_nights()}")
+        self.sim = Simulation(PROFILE, night_id=night_id or (old.night_id if old else None),
+                              layout_id=old.layout["id"] if old else None)
+        if old is not None:
+            self.sim.radio.set_realistic(old.radio.realistic)
         self.run_id = self.history.start_run(self.sim.night_id, self.sim.layout["id"])
+
+    async def announce_new_run(self) -> None:
+        """Tell every connected browser a new run started (protocol: hello on an open connection = clear and start over)."""
+        for ws, factory in list(self.clients.items()):
+            await self.send(ws, self.hello(factory))
+        await self.publish([self.sim.state()])
 
     def hello(self, factory: MessageFactory) -> dict[str, Any]:
         return factory.make("hello", {"protocolVersion": PROTOCOL_VERSION, "runId": self.run_id, "profile": PROFILE,
@@ -124,11 +137,12 @@ def layouts() -> list[dict[str, Any]]:
 
 @app.get("/api/nights")
 def nights() -> list[dict[str, Any]]:
-    demo = _rt().sim.night_id
+    sim = _rt().sim
     out = []
     for sid in available_nights():
         night = load_night(sid)
-        out.append({"subjectId": sid, "epochs": len(night["epochs"]), "startClock": night["startClock"], "isDemo": sid == demo})
+        out.append({"subjectId": sid, "epochs": len(night["epochs"]), "startClock": night["startClock"],
+                    "isDemo": sid in sim.moments, "current": sid == sim.night_id})
     return out
 
 
@@ -147,9 +161,7 @@ def history(run: str | None = None) -> dict[str, Any]:
 async def reset() -> dict[str, str]:
     rt = _rt()
     rt.new_run()
-    for ws, factory in list(rt.clients.items()):
-        await rt.send(ws, rt.hello(factory))
-    await rt.publish([rt.sim.state()])
+    await rt.announce_new_run()
     return {"runId": rt.run_id}
 
 
@@ -172,6 +184,15 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 continue
             if incoming.type not in CLIENT_TYPES:
                 await rt.send(ws, factory.ack(incoming.type, ok=False, error="unknown message type"))
+                continue
+            if incoming.type == "control.night":   # a new run on another night (handled here: it replaces the simulation)
+                try:
+                    rt.new_run(str(incoming.payload["subjectId"]))
+                except (KeyError, ValueError) as exc:
+                    await rt.send(ws, factory.ack(incoming.type, ok=False, error=str(exc) or exc.__class__.__name__))
+                    continue
+                await rt.send(ws, factory.ack(incoming.type))
+                await rt.announce_new_run()
                 continue
             try:
                 outs = rt.sim.control(incoming.type, incoming.payload)
