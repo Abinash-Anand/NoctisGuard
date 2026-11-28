@@ -14,16 +14,6 @@ if TYPE_CHECKING:
 LEAD_EPOCHS = 10
 SETTLE_S = 1.0
 
-PATHS: dict[str, dict[str, list[tuple[float, float]]]] = {
-    "house": {
-        "to_danger": [(5.0, 2.0), (6.0, 3.0), (6.0, 7.2)],                                    # down the hallway onto the stairs
-        "redirect": [(5.0, 2.0), (6.0, 3.0), (6.0, 4.0), (6.0, 3.0), (5.0, 2.0), (1.6, 1.5)],  # turns back inside the guide band
-    },
-    "flat": {
-        "to_danger": [(4.0, 1.8), (5.0, 2.0), (6.6, 0.4)],                                    # into the balcony door
-        "redirect": [(4.0, 1.8), (5.5, 1.9), (4.0, 1.8), (1.5, 1.4)],
-    },
-}
 DANGER_NAME = {"house": "the stairs", "flat": "the Balcony Door"}
 
 # name → (which moment to jump to, which path, step text while walking)
@@ -58,7 +48,7 @@ class Scenario:
             self.phase = "play"
         elif self.phase == "play":
             if sim.watch.next_index > self.moment:      # the moment's epoch has been sent: get up now
-                sim.watch.walk_to(PATHS[sim.layout["id"]][self.path_key], speed_mps=0.5)
+                sim.watch.walk_to(sim.layout["routes"][self.path_key], speed_mps=0.5)
                 self.step_text = self.walk_text
                 self.phase = "walk"
         elif self.phase == "walk":

@@ -21,6 +21,8 @@ from .config.layouts import get_layout
 from .device_sim.beacon_radio import BeaconRadio
 from .device_sim.virtual_watch import VirtualWatch, available_nights, load_night
 from .scenarios import Scenario
+from .watch_side.collision import move_person
+from copy import deepcopy
 from .watch_side.geometry import in_any, nearest_danger
 from .watch_side.positioning import Positioner
 from .watch_side.safety_engine import Effect, SafetyEngine
@@ -77,9 +79,11 @@ class Simulation:
         self.night_id = night_id or next(iter(self.moments), nights[0])
         self.night = load_night(self.night_id)
         self.model = model or SleepModel()
-        self.layout = get_layout(layout_id or profile.get("layout", "house"))
+        self.layout = deepcopy(get_layout(layout_id or profile.get("layout", "house")))
+        self.beacons_revision = 0
         self.radio = BeaconRadio(self.layout["beacons"])
         self.watch = VirtualWatch(self.night, self.layout["start"], self.radio)
+        self.watch.move = lambda a, b: move_person(a, b, self.layout)
         self.positioner = Positioner(self.layout)
         self.est = self.positioner.update(self.watch.scan())
         self.gate = SleepGate()
@@ -163,6 +167,9 @@ class Simulation:
         return out
 
     def _prediction_out(self, pred: dict[str, Any], prefix: str = "") -> Out:
+        epoch = next((e for e in self.sent if e["i"] == pred["epoch"]), None)
+        if epoch:
+            pred = {**pred, "t": epoch["t"], **({"psgStage": epoch["psgStage"]} if "psgStage" in epoch else {})}
         self.latest_prediction = pred
         if pred["source"] == "oracle":
             text = f"lab-scored stage = {pred['stage']} (model pending)"
@@ -206,13 +213,15 @@ class Simulation:
         r2 = lambda v: round(float(v), 2)  # noqa: E731
         payload = {
             "layoutId": self.layout["id"],
+            "beacons": self.layout["beacons"], "beaconsRevision": self.beacons_revision,
+            "episode": {"id": self.engine.episode_id, "voiceIssued": self.engine._voiced, "promptIssued": self.engine._prompted, "caregiverAlerted": self.engine._alerted} if self.engine.episode_id else None,
             "truePos": {"x": r2(self.watch.pos[0]), "y": r2(self.watch.pos[1])},
             "estPos": {"x": r2(self.est[0]), "y": r2(self.est[1])},
             "rssi": self.positioner.smoothed(),   # what the watch "heard" (1-s average per beacon)
             "level": self.engine.level,
             "nearestZone": {"id": zone["id"], "name": zone["name"]} if zone else None,
             "distance": r2(dist) if dist is not None else None,
-            "gate": {"armed": self.gate.armed, "decision": self.gate.decision, "inBed": self.gate.in_bed},
+            "gate": {"armed": self.gate.armed, "decision": self.gate.decision, "inBed": self.gate.in_bed, "stageBefore": self.gate.stage_before},
             "mode": self._mode(),
             "replay": {"nightId": self.night_id, "playing": self.playing, "speed": self.current_speed,
                        "epoch": max(0, self.watch.next_index - 1), "totalEpochs": self.watch.total_epochs},
@@ -246,7 +255,8 @@ class Simulation:
         self.sent = list(epochs)
         self.watch.seek(target)
         self.night_t = float(epochs[-1]["t"] + 30) if epochs else self._first_epoch_t()
-        self.watch.move_to(self.layout["start"]["x"], self.layout["start"]["y"])
+        self.watch._route = []
+        self.watch.pos = (self.layout["start"]["x"], self.layout["start"]["y"])
         self.positioner.reset()
         self.est = self.positioner.update(self.watch.scan())
         for p in preds:   # fill the front end's timeline with the jumped-over stretch
@@ -260,6 +270,9 @@ class Simulation:
     def control(self, msg_type: str, p: dict[str, Any]) -> list[Out]:
         clock = self.clock()
         if msg_type == "control.move":
+            import math
+            if not all(math.isfinite(float(p[k])) for k in ("x", "y")):
+                raise ValueError("position must be finite")
             x = min(max(float(p["x"]), 0.0), self.layout["widthM"])
             y = min(max(float(p["y"]), 0.0), self.layout["heightM"])
             self.scenario = None
@@ -305,6 +318,7 @@ class Simulation:
         if msg_type == "control.noise":
             self.radio.set_realistic(bool(p["realistic"]))
             self.positioner.reset()
+            self._frozen_pos = None
             return []
         if msg_type == "watch.ack_awake":
             out = self._effects(self.engine.ack_awake(clock))
@@ -312,14 +326,15 @@ class Simulation:
         raise ValueError(f"unhandled message type {msg_type!r}")
 
     def _switch_layout(self, layout_id: str) -> list[Out]:
-        layout = get_layout(layout_id)
+        layout = deepcopy(get_layout(layout_id))
         out = self._effects(self.engine.step(self.est, [], False, self.walk_t, self.clock()))  # clear outputs
         self.engine.episode_id = None
         self.scenario = None
         self.layout = layout
         self.radio = BeaconRadio(layout["beacons"], realistic=self.radio.realistic)
         self.watch.radio = self.radio
-        self.watch.move_to(layout["start"]["x"], layout["start"]["y"])
+        self.watch._route = []
+        self.watch.pos = (layout["start"]["x"], layout["start"]["y"])
         self.positioner = Positioner(layout)
         self.est = self.positioner.update(self.watch.scan())
         self.gate.put_in_bed()
