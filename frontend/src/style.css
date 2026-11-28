@@ -1829,6 +1829,14 @@ footer > span:nth-child(2) {
   .context-row + .context-row {
     grid-row: 4/6;
   }
+  .context-row + .context-row + .context-row {
+    grid-row: 6/8;
+  }
+  .zone-hazard-note {
+    grid-column: 1;
+    grid-row: 6/8;
+    margin: 0;
+  }
   .escalation {
     grid-column: 3;
     grid-row: 2/6;
