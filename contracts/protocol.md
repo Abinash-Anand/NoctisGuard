@@ -107,7 +107,7 @@ The message feed shows every message **except** `state` and `ack`.
 | `GET /api/profile` | `Profile = { userName, caregiver: { name, relation }, layout }` |
 | `GET /api/layouts` | `Layout[]`, **exactly the contents of `contracts/layouts.json`** (the backend loads that file) |
 | `GET /api/nights` | `{ subjectId, epochs, startClock, isDemo }[]` |
-| `GET /api/metrics` | `{ source: "model" \| "none" \| "sample", kappa, sleepWakeAccuracy, recall: {wake, light, deep}, labels, confusion: number[3][3], nSubjects, evalMethod }` |
+| `GET /api/metrics` | `{ source: "model" \| "none" \| "sample", kappa, sleepWakeAccuracy, sleepWakeBalancedAccuracy?, sleepWakeBaseline?, recall: {wake, light, deep}, labels, confusion: number[3][3], nSubjects, evalMethod }` — **show `sleepWakeBalancedAccuracy`, not `sleepWakeAccuracy`, as the headline**: about 91% of epochs are sleep, so always guessing "asleep" already scores `sleepWakeBaseline` (≈ 0.91) |
 | `GET /api/history?run=<id>` | `{ runId, events: LogEvent[] }` (latest run if `run` is omitted) |
 | `POST /api/reset` | `{ runId }`: starts a new run |
 

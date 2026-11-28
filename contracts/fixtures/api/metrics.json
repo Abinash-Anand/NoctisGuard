@@ -2,6 +2,8 @@
   "source": "sample",
   "kappa": 0.41,
   "sleepWakeAccuracy": 0.88,
+  "sleepWakeBalancedAccuracy": 0.77,
+  "sleepWakeBaseline": 0.91,
   "recall": {
     "wake": 0.52,
     "light": 0.81,

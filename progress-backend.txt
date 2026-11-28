@@ -36,3 +36,52 @@ CHECKS: pytest 7 passed · purity grep: nothing · verify.sh backend PASS · ext
         (deep_to_stairs, awake_trip, redirect_works, flat_balcony) → log sequences MATCH contracts/fixtures exactly.
 NEXT: B3 (dataset → per-epoch CSVs). For B6 wiring: per position tick call engine.step(...) then gate.update_position(...),
       start/end the engine episode from the GateUpdate flags (this order reproduced the fixtures).
+
+## 2026-11-28T15:20:00+01:00 · backend · manual (Claude in the desktop session) · B3
+DONE: pipeline/p1_epochs.py: raw Sleep-Accel → backend/data/epochs/<id>.csv (columns: epoch, t, stage, hrMean, hrStd, motionStd,
+      motionMeanAbsDiff, steps, hrFilled, motionFilled) + plot pipeline/out/night_5383425.png. Runs in ~9 s for all subjects.
+      Kept 30/31 subjects, 25,828 epochs. Stage counts: wake 2224, N1 1796, N2 12590, N3 3552, REM 5666.
+SKIPPED: 7749105: 86% of epochs have no heart-rate or motion samples (motion covers only 14% of the night).
+DECISION: Minimum night length lowered from 4 h to 3 h: 3 subjects (3509524 3.5 h, 5132496 3.9 h, 759667 4.0 h) have short but fully
+          labeled nights; dropping them would lose 10% of subjects. PRD B3 acceptance text updated.
+DECISION: motionMeanAbsDiff = mean |change| between consecutive 1-second average magnitudes. Motion is ~50 Hz for most subjects but
+          10 Hz for two (5383425, 8258170), so a per-sample difference would depend on the recording rate.
+DECISION: Epochs with no heart-rate samples are filled by linear interpolation in time; missing motion by interpolation across
+          epochs; both flagged (hrFilled/motionFilled). Subjects with > 20% filled epochs are skipped. Highest kept: 1066528 (14%).
+DECISION: Label 4 → 3 (deep), label −1 dropped. This leaves 7 one-epoch (60 s) gaps in 5 subjects; the `t` column keeps real time,
+          so B4 should use time-based trailing windows (or accept the tiny gaps).
+PLOT (night_5383425.png): deep sleep comes in long blocks at 0.6–1.25 h, 2.3–2.5 h and 3.7–4.3 h, all in the first half of the night;
+      motion is at its lowest during deep blocks; heart rate RISES through the first deep block (65 → 85 bpm), which shows why deep
+      sleep is hard to detect from the wrist. Across all 30 subjects, 69% of deep-sleep epochs fall in the first third of the
+      night (middle 22%, last 9%), matching when sleepwalking usually happens.
+CHECKS: script asserts (no NaN in features, stages ⊆ {0,1,2,3,5}, length) passed for all 30 · extra recheck of all CSVs ok ·
+        plot exists and viewed · verify.sh backend PASS · raw data, CSVs and plots are gitignored.
+NEXT: B4 (features, training, evaluation, export). Note 1455390 has 0 deep epochs and 781756/9961348 very few: fine for training,
+      bad choices for demo nights.
+
+## 2026-11-28T15:50:00+01:00 · backend · manual (Claude in the desktop session) · B4
+DONE: watch_side/sleepcore/features.py: 21 features, trailing windows only (5- and 10-min time-based rolling, HR vs the night
+      so far, minutes since last movement, minutes since start). 5 ms per night. pipeline/common.py, p2_train_eval.py (30 s),
+      p3_export.py (10 s). Outputs: data/metrics.json, data/model.joblib (2.8 MB), data/nights/{5797046,8692923,9618981}.json,
+      data/demo_moments.json.
+METRICS (as measured, GroupKFold(5) by subject, 30 subjects, 25,828 epochs, no tuning):
+      kappa 0.475 (folds 0.431–0.514) · recall wake 0.596 / light 0.868 / deep 0.557 · 3-class balanced accuracy 0.674 (chance 0.333)
+      sleep-vs-wake: accuracy 0.917 BUT always-"asleep" baseline is 0.914 → balanced accuracy 0.772 is the honest number.
+      confusion (rows true, cols pred; wake/light/deep): [1326, 876, 22] / [1200, 17398, 1454] / [53, 1520, 1979]
+DEMO NIGHTS (held out, never trained on; final model trained on the other 27):
+      5797046 (default): 3-class accuracy 0.88 · auto-armed 23:31:30 (epoch 41) · deep get-up 23:56:00 (epoch 90) · awake get-up 02:55:30 (epoch 448)
+      8692923: 0.84 · armed 23:33:00 · deep 00:01:30 (94) · awake 04:04:30 (580)
+      9618981: 0.88 · armed 23:18:30 · deep 23:48:00 (96) · awake 04:18:30 (637)
+      Moments require the LAB stage to agree too (deep for the last 3 epochs / wake for the last 4), so the demo is honest.
+CONTRACT CHANGE: /api/metrics gains optional sleepWakeBalancedAccuracy and sleepWakeBaseline (protocol §4); fixtures/api/metrics.json sample updated.
+REQUEST: R1 added for frontend (ModelCard headlines balanced accuracy + baseline, not plain accuracy).
+DECISION: Demo nights chosen automatically by score (≥ 7.5 h, ≥ 60 deep epochs in the first third, a ≥ 5-epoch wake stretch after 2 h);
+          top 3 held out. The deep moment search starts ≥ 45 min in and ≥ 10 epochs after auto-arm; the awake moment ≥ 1 h later.
+DECISION: demo_moments.json keeps the PRD's top-level {subjectId, deepEpoch, awakeEpoch} for the default night, plus armedEpoch,
+          clocks and "others" for the other two nights. The person gets up right AFTER the given epoch.
+DECISION: Night JSONs include "t" (real seconds) next to "i", because dropped unscored epochs leave a few 60-s gaps.
+CHECKS: p2 asserts (no subject in train and test per fold) · p3 asserts (demo subjects not in training, features don't look ahead,
+        both moments re-checked with a fresh gate) · grep center=True: nothing · verify.sh backend PASS.
+NEXT: B5 (virtual watch, beacon radio, positioning). For B6: when jumping to a moment, replay predictions from epoch 0 to the
+      target quickly so the gate's history (and auto-arm at epoch ~41) matches what p3 checked.
+      PITCH NOTE for humans: say "77% balanced sleep/wake accuracy, kappa 0.48 on people the model never saw", not "92%".
