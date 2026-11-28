@@ -88,7 +88,7 @@ class SafetyEngine:
         if ended_by:
             payload["endedBy"] = ended_by
         effects.append(self._log("returned_to_bed", clock,
-                                 f"Back in a safe zone (ended by: {ended_by or 'nothing needed'})", **payload))
+                                 f"Back in a safe zone (strongest intervention issued: {ended_by or 'none'})", **payload))
         self.episode_id = None
         return effects
 
