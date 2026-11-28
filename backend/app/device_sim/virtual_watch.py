@@ -63,7 +63,7 @@ class VirtualWatch:
     @staticmethod
     def sensor_payload(epoch: dict[str, Any]) -> dict[str, Any]:
         """Protocol `watch.epoch` payload: only what a real watch would know (no lab stage)."""
-        return {"epoch": epoch["i"], **{k: epoch[k] for k in SENSOR_FIELDS}}
+        return {"epoch": epoch["i"], "t": epoch["t"], **{k: epoch[k] for k in SENSOR_FIELDS}}
 
     def seek(self, epoch_index: int) -> None:
         self.next_index = max(0, min(int(epoch_index), len(self.epochs)))
@@ -86,7 +86,7 @@ class VirtualWatch:
     def move_to(self, x: float, y: float) -> None:
         """Drag: jump to a position and cancel any scripted walk."""
         self._route = []
-        self.pos = (float(x), float(y))
+        self.pos = self.move(self.pos, (float(x), float(y))) if hasattr(self, "move") else (float(x), float(y))
 
     def walk_to(self, path: Sequence[Point], speed_mps: float | None = None) -> None:
         """Walk through the given waypoints, starting from the current position."""
@@ -101,11 +101,12 @@ class VirtualWatch:
             tx, ty = self._route[0]
             d = math.hypot(tx - self.pos[0], ty - self.pos[1])
             if d <= remaining:
-                self.pos, remaining = (tx, ty), remaining - d
+                self.pos, remaining = self.move(self.pos, (tx, ty)) if hasattr(self, "move") else (tx, ty), remaining - d
                 self._route.pop(0)
             else:
                 f = remaining / d
-                self.pos = (self.pos[0] + (tx - self.pos[0]) * f, self.pos[1] + (ty - self.pos[1]) * f)
+                target = (self.pos[0] + (tx - self.pos[0]) * f, self.pos[1] + (ty - self.pos[1]) * f)
+                self.pos = self.move(self.pos, target) if hasattr(self, "move") else target
                 remaining = 0.0
         return self.pos
 

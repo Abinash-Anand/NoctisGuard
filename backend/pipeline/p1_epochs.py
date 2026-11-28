@@ -55,14 +55,12 @@ def summarize(sid: str) -> tuple[pd.DataFrame | None, str]:
     ep = pd.DataFrame({"epoch": epoch_index(lab.t, start), "t": lab.t, "stage": lab.stage})
     n = int(ep.epoch.max()) + 1
 
-    # --- heart rate: per-epoch mean/std; empty epochs interpolated in time ---------------------
+    # --- heart rate: per-epoch mean/std; empty epochs filled only from past observations ---------------------
     hr = d["hr"][(d["hr"].t >= start) & (d["hr"].t < end)].sort_values("t")
     hr_e = hr.assign(epoch=epoch_index(hr.t, start)).groupby("epoch").bpm.agg(["mean", "std"])
     hr_mean = hr_e["mean"].reindex(range(n))
     hr_filled = hr_mean.isna()
-    centers = start + (np.arange(n) + 0.5) * EPOCH_SEC
-    if len(hr) >= 2:
-        hr_mean = pd.Series(np.where(hr_filled, np.interp(centers, hr.t, hr.bpm), hr_mean), index=range(n))
+    hr_mean = hr_mean.ffill()
     hr_std = hr_e["std"].reindex(range(n)).fillna(0.0)
 
     # --- motion: magnitude in g; std per epoch; mean |change| of 1-second averages -------------
@@ -87,13 +85,13 @@ def summarize(sid: str) -> tuple[pd.DataFrame | None, str]:
 
     feats = pd.DataFrame({
         "hrMean": hr_mean, "hrStd": hr_std,
-        "motionStd": motion_std.interpolate(limit_direction="both"),
-        "motionMeanAbsDiff": motion_mad.interpolate(limit_direction="both"),
+        "motionStd": motion_std.ffill(),
+        "motionMeanAbsDiff": motion_mad.ffill(),
         "steps": steps, "hrFilled": hr_filled, "motionFilled": motion_filled,
     })
     out = ep.join(feats, on="epoch")
     out["stage"] = out["stage"].replace({4: 3})
-    out = out[out.stage != -1].reset_index(drop=True)
+    out = out[out.stage != -1].dropna(subset=FEATURES).reset_index(drop=True)
 
     assert not out[FEATURES].isna().any().any(), f"{sid}: NaN in feature columns"
     assert set(out.stage.unique()) <= VALID_STAGES, f"{sid}: unexpected stages {sorted(set(out.stage.unique()) - VALID_STAGES)}"

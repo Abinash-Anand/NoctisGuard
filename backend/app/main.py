@@ -15,7 +15,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+import math
+from itertools import combinations
+from .device_sim.beacon_radio import BeaconRadio
+from .watch_side.positioning import Positioner
 from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
@@ -55,7 +59,44 @@ class Runtime:
                               layout_id=old.layout["id"] if old else None)
         if old is not None:
             self.sim.radio.set_realistic(old.radio.realistic)
+        self.apply_saved_beacons()
         self.run_id = self.history.start_run(self.sim.night_id, self.sim.layout["id"])
+
+    def apply_saved_beacons(self):
+        revision, pins = self.history.beacons(self.sim.layout["id"])
+        self.sim.beacons_revision = revision
+        if pins is not None:
+            self.sim.layout["beacons"] = pins
+        self.sim.radio = BeaconRadio(self.sim.layout["beacons"], realistic=self.sim.radio.realistic)
+        self.sim.watch.radio = self.sim.radio
+        self.sim.positioner = Positioner(self.sim.layout)
+        self.sim.est = self.sim.positioner.update(self.sim.watch.scan())
+        self.sim._frozen_pos = None  # sensor edits must refresh paused distance too
+
+    def set_beacons(self, payload, reset=False):
+        if payload.get("layoutId") != self.sim.layout["id"]:
+            raise ValueError("layout changed; reopen the sensor editor")
+        if payload.get("baseRevision") != self.sim.beacons_revision:
+            raise ValueError("stale revision; reopen the sensor editor")
+        default = next(l for l in _load_json(CONTRACTS_DIR / "layouts.json") if l["id"] == self.sim.layout["id"])
+        pins = default["beacons"] if reset else payload.get("beacons", [])
+        if not isinstance(pins, list) or not 3 <= len(pins) <= 24:
+            raise ValueError("Use 3 to 24 sensors")
+        clean = []
+        for b in pins:
+            x,y = float(b["x"]),float(b["y"])
+            if not all(math.isfinite(v) for v in (x,y)) or not (0 <= x <= default["widthM"] and 0 <= y <= default["heightM"]):
+                raise ValueError("sensor outside the home")
+            if not isinstance(b["id"],str) or not 1 <= len(b["id"]) <= 80 or not isinstance(b.get("name",b["id"]),str) or not 1 <= len(b.get("name",b["id"])) <= 40:
+                raise ValueError("invalid sensor id or name")
+            clean.append(dict(id=b["id"],name=b.get("name",b["id"]),x=x,y=y,zoneId=None))
+        if len({b["id"] for b in clean}) != len(clean):
+            raise ValueError("duplicate sensor ids")
+        if max(abs((b["x"]-a["x"])*(c["y"]-a["y"])-(b["y"]-a["y"])*(c["x"]-a["x"]))/2 for a,b,c in combinations(clean,3)) < .5:
+            raise ValueError("Spread sensors across the home; they cannot all be in a line")
+        revision = self.sim.beacons_revision + 1
+        self.history.save_beacons(default["id"], revision, clean)
+        self.apply_saved_beacons()
 
     async def announce_new_run(self) -> None:
         """Tell every connected browser a new run started (protocol: hello on an open connection = clear and start over)."""
@@ -132,7 +173,13 @@ def profile() -> dict[str, Any]:
 @app.get("/api/layouts")
 def layouts() -> list[dict[str, Any]]:
     # Read on each request: contracts/layouts.json is the single source of truth, never copied.
-    return _load_json(CONTRACTS_DIR / "layouts.json")
+    result = _load_json(CONTRACTS_DIR / "layouts.json")
+    for layout in result:
+        revision, pins = _rt().history.beacons(layout["id"])
+        layout["beaconsRevision"] = revision
+        if pins is not None:
+            layout["beacons"] = pins
+    return result
 
 
 @app.get("/api/nights")
@@ -161,6 +208,18 @@ def metrics() -> dict[str, Any]:
 def history(run: str | None = None) -> dict[str, Any]:
     return _rt().history.events(run)
 
+
+@app.get("/api/timeline")
+def timeline(run: str | None = None):
+    rt = _rt()
+    if run and run != rt.run_id:
+        raise HTTPException(409, "run changed")
+    sim, run_id = rt.sim, rt.run_id
+    epochs = list(sim.sent)
+    samples = sim.model.predict_many(epochs)
+    if run_id != rt.run_id:
+        raise HTTPException(409, "run changed")
+    return {"runId": run_id, "samples": [{**sim.watch.sensor_payload(e), **p, **({"psgStage":e["psgStage"]} if "psgStage" in e else {})} for e,p in zip(epochs,samples)]}
 
 @app.post("/api/reset")
 async def reset() -> dict[str, str]:
@@ -200,7 +259,14 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 await rt.announce_new_run()
                 continue
             try:
-                outs = rt.sim.control(incoming.type, incoming.payload)
+                if incoming.type in ("control.beacons", "control.beacons_reset"):
+                    rt.set_beacons(incoming.payload, incoming.type.endswith("_reset"))
+                    outs = [rt.sim.state()]
+                else:
+                    outs = rt.sim.control(incoming.type, incoming.payload)
+                    if incoming.type == "control.layout":
+                        rt.apply_saved_beacons()
+                        outs.append(rt.sim.state())
             except (KeyError, TypeError, ValueError) as exc:
                 await rt.send(ws, factory.ack(incoming.type, ok=False, error=str(exc) or exc.__class__.__name__))
                 continue

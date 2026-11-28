@@ -1,13 +1,14 @@
 {
   "source": "model",
-  "kappa": 0.475,
-  "sleepWakeAccuracy": 0.917,
-  "sleepWakeBalancedAccuracy": 0.772,
-  "sleepWakeBaseline": 0.914,
+  "preprocessing": "past-only-ffill-v1",
+  "kappa": 0.476,
+  "sleepWakeAccuracy": 0.92,
+  "sleepWakeBalancedAccuracy": 0.769,
+  "sleepWakeBaseline": 0.915,
   "recall": {
-    "wake": 0.596,
+    "wake": 0.587,
     "light": 0.868,
-    "deep": 0.557
+    "deep": 0.568
   },
   "labels": [
     "wake",
@@ -16,19 +17,19 @@
   ],
   "confusion": [
     [
-      1326,
-      876,
-      22
+      1291,
+      883,
+      27
     ],
     [
-      1200,
-      17398,
-      1454
+      1130,
+      17402,
+      1520
     ],
     [
-      53,
-      1520,
-      1979
+      30,
+      1503,
+      2019
     ]
   ],
   "nSubjects": 30,
