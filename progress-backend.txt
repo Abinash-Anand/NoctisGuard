@@ -137,3 +137,12 @@ DECISION: smoke_ws.py trims each scenario's frames to start at the server's ack 
           scenario don't belong to it); fixture times are normal-speed ms (1 state = 100 ms).
 NEXT: Backend MVP B1–B6 is done. Sync S2: merge backend → main (PR) so the frontend can run F5 against the real backend.
       Then the PLAN §11.3 click-through together.
+
+## 2026-11-28T18:05:00+01:00 · backend · manual (Claude in the desktop session) · dev console (not a PRD task)
+DONE: GET /dev serves backend/app/static/console.html: a developer console (not the product UI) with a live map (true vs estimated
+      position, zones, guide/wake rings, beacons, path light), live state, message feed, and buttons for play/pause, the three
+      scenarios, house/flat, noise, mode auto/off and "I'm awake". It speaks SPEAK commands with speechSynthesis. Excluded from /docs.
+CHECKS: ran the real server on :8000 in the browser pane: night played, auto-armed, deep_to_stairs showed voice at 3.0 m,
+        prompt at 2.0 m, breach + caregiver alert; verify.sh backend PASS.
+DECISION: Kept it as one static HTML file with no build step and no dependencies, inside the backend lane. It doesn't replace or
+          compete with the frontend track's UI.
