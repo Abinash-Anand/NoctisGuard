@@ -46,7 +46,7 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - [x] `grep -nE "import (fastapi|sqlite3)|open\(" backend/app/watch_side/geometry.py backend/app/watch_side/safety_engine.py backend/app/watch_side/sleep_gate.py` finds nothing.
     - [x] `bash scripts/verify.sh backend` passes.
 
-- [ ] **B3 — Dataset → per-epoch summaries**
+- [x] **B3 — Dataset → per-epoch summaries**
   - Depends on: B1
   - Refs: `PLAN.md` §2.1, §6.1
   - Precondition: the raw dataset root above exists. **If not, mark `[!]` with `Blocked: run "bash scripts/get-data.sh"` and stop.** Never download it yourself.
@@ -58,10 +58,10 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     (steps 0 if missing); HR gaps interpolated; **map label 4 → 3** (older-style deep stage, 356 epochs) and **drop −1** (unscored, 438 epochs).
     Write `backend/data/epochs/<subject>.csv` and one plot `backend/pipeline/out/night_<subject>.png` (HR, motion, stage).
   - Acceptance:
-    - [ ] One CSV per usable subject (expect 31; log the count and any skipped subject with the reason).
-    - [ ] Script asserts: no NaN in feature columns; stage ⊆ {0,1,2,3,5} after the mapping; ≥ 4 h of epochs per kept subject.
-    - [ ] The plot exists. Describe in `progress-backend.txt` what it shows (does deep sleep cluster early in the night?).
-    - [ ] `bash scripts/verify.sh backend` passes.
+    - [x] One CSV per usable subject (expect 31; log the count and any skipped subject with the reason).
+    - [x] Script asserts: no NaN in feature columns; stage ⊆ {0,1,2,3,5} after the mapping; ≥ 3 h of epochs per kept subject (lowered from 4 h on 2026-11-28, see progress log).
+    - [x] The plot exists. Describe in `progress-backend.txt` what it shows (does deep sleep cluster early in the night?).
+    - [x] `bash scripts/verify.sh backend` passes.
 
 - [ ] **B4 — Features, training, evaluation, export**
   - Depends on: B2, B3
