@@ -12,7 +12,7 @@ calm spoken directions**, wakes them gently if they get close, and **alerts a ca
 ```sh
 docker compose up --build
 ```
-Open **http://localhost:8080**. The backend's developer console is at http://localhost:8000/dev.
+Open **http://localhost:8090** (set `NOCTIS_UI_PORT` to use another port). The backend's developer console is at http://localhost:8000/dev.
 Night history and saved sensor pins are kept in the `noctis-data` volume. Stop with `Ctrl+C` (or `docker compose down`).
 
 ### Without Docker (Windows, PowerShell)
