@@ -15,6 +15,12 @@ export type Zone = Point & {
   h: number;
   kind: "green" | "danger";
   category: string;
+  /** Risk tier of a hazard zone (omitted = "danger"). Caution zones only ever ask for gentle guidance. */
+  risk?: "caution" | "danger";
+  /** A zone nested inside another (e.g. the stove inside the kitchen). */
+  parentId?: string;
+  /** Short description of the hazard, for tooltips. */
+  hazard?: string;
   guideAt?: number;
   wakeAt?: number;
 };

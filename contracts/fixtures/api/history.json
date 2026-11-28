@@ -1,5 +1,5 @@
 {
-  "runId": "run-819e7cf292d14de28e1585ba2558ae78",
+  "runId": "run-f20572b46374473486527d1c82e7049e",
   "events": [
     {
       "id": "ev1",
@@ -207,14 +207,29 @@
     },
     {
       "id": "ev30",
-      "type": "awake_confirmed",
-      "clock": "23:56:43",
-      "episodeId": "ep7"
+      "type": "breach",
+      "clock": "23:56:48",
+      "episodeId": "ep7",
+      "zoneName": "Stairs",
+      "distance": 0.0
     },
     {
       "id": "ev31",
+      "type": "caregiver_alerted",
+      "clock": "23:56:48",
+      "episodeId": "ep7",
+      "zoneName": "Stairs"
+    },
+    {
+      "id": "ev32",
+      "type": "awake_confirmed",
+      "clock": "00:04:59",
+      "episodeId": "ep7"
+    },
+    {
+      "id": "ev33",
       "type": "paused",
-      "clock": "23:56:43"
+      "clock": "00:04:59"
     }
   ]
 }

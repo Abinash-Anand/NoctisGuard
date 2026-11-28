@@ -146,14 +146,14 @@ def check_pause_freezes() -> None:
     assert (sim.watch.pos, sim.engine.level, sim.clock(), sim.walk_t, sim.watch.next_index) == snap, "something moved while paused"
     assert all(o.type == "state" for o in frozen), {o.type for o in frozen}
 
-    from app.watch_side.geometry import nearest_danger
+    from app.watch_side.safety_engine import display_zone
     target = sim.layout["routes"]["to_danger"][4]
     sim.watch.pos = tuple(target)  # set up a known walkable drag origin
     sim.control("control.move", {"x": target[0], "y": target[1]})                # drag while paused
     after_drag = [o for _ in range(10) for o in sim.advance()]
     st = after_drag[-1].payload
     assert st["truePos"] == {"x": round(target[0],2), "y": round(target[1],2)}
-    assert abs(st["distance"] - nearest_danger(tuple(st["estPos"].values()),sim.layout["zones"])[1]) < .03
+    assert abs(st["distance"] - display_zone(tuple(st["estPos"].values()),sim.layout["zones"])[1]) < .03
     assert all(o.type == "state" for o in after_drag) and st["level"] == "safe", "a drag while paused fired something"
 
     sim.control("control.replay", {"action": "play"})

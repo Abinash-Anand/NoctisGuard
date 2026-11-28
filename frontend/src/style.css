@@ -626,9 +626,16 @@ h3 {
   background: #76b79b44;
   border: 1px solid #6c9d86;
 }
+.legend-box.caution {
+  background: #e3b04b33;
+  border: 1px dashed #edb65f;
+}
 .legend-box.danger {
   background: #c5756944;
   border: 1px solid #ac7065;
+}
+.zone-focus rect:first-of-type {
+  transition: fill-opacity 300ms ease, stroke-width 300ms ease;
 }
 .legend-beacon {
   width: 8px;
@@ -788,6 +795,30 @@ h4 {
 }
 .escalation .alerted {
   color: #e99484;
+}
+.escalation .not-applicable {
+  opacity: 0.45;
+}
+.zone-tier-text.caution {
+  color: #f0c77a;
+}
+.zone-tier-text.danger {
+  color: #f19a8b;
+}
+.zone-hazard-note {
+  margin: -2px 0 4px;
+  font-size: 9px;
+  line-height: 1.4;
+  color: #9aa7b8;
+}
+.settings-row select {
+  background: #121c2b;
+  color: #e4eaf3;
+  border: 1px solid #344552;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 12px;
 }
 .risk-note {
   display: flex;
@@ -1797,6 +1828,14 @@ footer > span:nth-child(2) {
   }
   .context-row + .context-row {
     grid-row: 4/6;
+  }
+  .context-row + .context-row + .context-row {
+    grid-row: 6/8;
+  }
+  .zone-hazard-note {
+    grid-column: 1;
+    grid-row: 6/8;
+    margin: 0;
   }
   .escalation {
     grid-column: 3;

@@ -23,7 +23,8 @@ from .device_sim.virtual_watch import VirtualWatch, available_nights, load_night
 from .scenarios import Scenario
 from .watch_side.collision import move_person
 from copy import deepcopy
-from .watch_side.geometry import in_any, nearest_danger
+from .watch_side.geometry import in_any, inside
+from .watch_side.safety_engine import display_zone
 from .watch_side.positioning import Positioner
 from .watch_side.safety_engine import Effect, SafetyEngine
 from .watch_side.sleep_gate import GateUpdate, SleepGate
@@ -104,6 +105,13 @@ class Simulation:
         # The night can start with unscored (dropped) epochs, so the first kept epoch may begin after t = 0.
         return float(self.night["epochs"][0]["t"]) if self.night["epochs"] else 0.0
 
+    def room_at(self, pos: tuple[float, float]) -> str | None:
+        """Name of the layout room containing a position (for spoken directions), or None if it isn't in one."""
+        for r in self.layout.get("rooms", []):
+            if inside(pos, r):
+                return r["name"]
+        return None
+
     def clock(self) -> str:
         return self.watch.clock(self.night_t)
 
@@ -136,7 +144,7 @@ class Simulation:
         self.watch.tick(TICK_S)
         self.est = self.positioner.update(self.watch.scan())
         clock, zones = self.clock(), self.layout["zones"]
-        out += self._effects(self.engine.step(self.est, zones, self.gate.active, self.walk_t, clock))
+        out += self._effects(self.engine.step(self.est, zones, self.gate.active, self.walk_t, clock, self.room_at(self.est)))
         out += self._gate(self.gate.update_position(in_any(self.est, zones, "green"), self.walk_t, clock))
         out += self._gate(self.gate.tick(self.night_t, clock))
         out.append(self.state())
@@ -150,7 +158,7 @@ class Simulation:
             self._frozen_pos = self.watch.pos
             self.positioner.reset()
             self.est = self.positioner.update(self.watch.scan())
-            found = nearest_danger(self.est, self.layout["zones"])
+            found = display_zone(self.est, self.layout["zones"])
             self.engine.nearest, self.engine.distance = found if found else (None, None)
         return [self.state()]
 
