@@ -71,6 +71,8 @@ export default function App() {
   const alert = data.alert,
     alertClock = alert?.clock,
     alertZone = alert?.zoneName;
+  const phoneDismissed = !!alert && !!data.alertId && data.dismissedAlertId === data.alertId;
+  const phoneAlert = !!alert && !phoneDismissed;
   const samples = Object.values(data.samples).sort((a, b) => a.epoch - b.epoch),
     latest = samples.filter((s) => s.hrMean !== undefined).at(-1),
     hr = latest?.hrMean?.toFixed(0) || "—",
@@ -954,21 +956,23 @@ export default function App() {
                         NoctisGuard
                       </div>
                       <span className="phone-greeting">ALEX’S NIGHT</span>
-                      <div className={`phone-shield ${alert ? "alerted" : ""}`}>
-                        <Icon name={alert ? "bell" : "shield"} size={26} />
+                      <div className={`phone-shield ${phoneAlert ? "alerted" : ""}`}>
+                        <Icon name={phoneAlert ? "bell" : "shield"} size={26} />
                       </div>
                       <strong>
-                        {alert ? "Check on Alex" : "Keeping watch"}
+                        {phoneAlert ? "Check on Alex" : "Keeping watch"}
                       </strong>
                       <p>
-                        {alert
+                        {phoneDismissed ? "Alert dismissed on this phone. Monitoring continues." : alert
                           ? `Alex reached ${alertZone}. Simulated alert at ${alertClock}.`
                           : "You’ll see an alert here if Alex enters a danger zone."}
                       </p>
-                      <div className={`phone-notice ${alert ? "alerted" : ""}`}>
-                        <Icon name={alert ? "bell" : "check"} size={12} />
-                        {alert ? "Demo alert triggered" : "No alert triggered"}
-                      </div>
+                      {phoneAlert ? <button className="phone-notice alerted" onClick={data.dismissAlert} aria-label="Dismiss caregiver alert">
+                        <Icon name="check" size={12} /> Dismiss alert
+                      </button> : <div className="phone-notice" role="status">
+                        <Icon name="check" size={12} />
+                        {phoneDismissed ? "Alert dismissed" : "No alert triggered"}
+                      </div>}
                       <div className="phone-footer">
                         {alertClock || "Notifications simulated"}
                       </div>
