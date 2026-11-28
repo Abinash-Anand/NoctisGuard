@@ -19,7 +19,7 @@ export default function App() {
     st = data.state,
     { connected, error, voice } = data;
   useEffect(connect, []);
-  const [sound, setSound] = useState(false),
+  const [sound, setSound] = useState(true), // voice on by default for the demo; the mute button still turns it off
     [settings, setSettings] = useState(false),
     [expanded, setExpanded] = useState(false),
     [logsOpen, setLogsOpen] = useState(false),
@@ -213,10 +213,12 @@ export default function App() {
         setExpanded(false);
         setSensorEditing(false);
       }
+      // Buttons don't use arrow keys, so walking keeps working after clicking Play, a scenario or any other button.
+      // Text fields, selects and the replay slider keep their own arrow-key behaviour.
       if (
         settings ||
         sensorEditing ||
-        /INPUT|SELECT|TEXTAREA|BUTTON/.test((e.target as HTMLElement).tagName)
+        /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName)
       )
         return;
       const d: Record<string, Point> = {
