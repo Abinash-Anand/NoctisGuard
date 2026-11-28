@@ -13,5 +13,6 @@ instead of editing the other track's files. **Both tracks read this file at the 
 
 ## Open
 - [ ] R1 · backend → frontend · 2026-11-28 · ModelCard: show `sleepWakeBalancedAccuracy` as the sleep-vs-wake headline and mention the `sleepWakeBaseline` ("always guessing asleep scores 91%"); don't headline `sleepWakeAccuracy` · protocol §4 now has these optional fields; the real model scores 0.917 plain vs 0.772 balanced (baseline 0.914), so plain accuracy alone would mislead (F3 ModelCard, SCORECARD E2)
+- [ ] R2 · backend → frontend · 2026-11-28 · FYI for F4/F5: the real backend starts with the replay PAUSED (`state.replay.playing: false`); the "Start night" button must send `control.replay {action: "play"}`. Scenario buttons start playing by themselves. Mock mode auto-plays night_start.json, so this only shows against the real backend. Also: a scenario that jumps in the replay first sends one `server.prediction` per jumped-over epoch (summary starts with ⏩) so the timeline can fill in the whole night; the feed may want to collapse those · close it once F4 handles it
 
 ## Done

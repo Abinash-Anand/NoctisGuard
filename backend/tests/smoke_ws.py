@@ -1,0 +1,211 @@
+"""Smoke test: the whole backend over a real WebSocket (FastAPI TestClient), at 20× speed. Plain script, not pytest.
+
+Run from backend/:
+    ../.venv/Scripts/python tests/smoke_ws.py            check deep_to_stairs + awake_trip (< 60 s)
+    ../.venv/Scripts/python tests/smoke_ws.py --record   also re-record contracts/fixtures/*.json and fixtures/api/*.json
+
+Fixture frame times ("t", ms) are in normal-speed time: one `state` message = one 100-ms tick.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+BACKEND = Path(__file__).resolve().parents[1]
+FIXTURES = BACKEND.parent / "contracts" / "fixtures"
+sys.path.insert(0, str(BACKEND))
+os.environ.setdefault("NOCTIS_SIM_SPEEDUP", "20")
+os.environ["NOCTIS_HISTORY_DB"] = str(Path(tempfile.mkdtemp(prefix="noctis-smoke-")) / "history.sqlite")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+from app.schemas import SERVER_TYPES  # noqa: E402
+
+ENVELOPE = {"type", "from", "to", "clock", "seq", "summary", "payload"}
+EPISODE_LOGS = {"left_bed", "suspected_episode", "awake_trip", "guide_voice", "wake_prompt", "breach",
+                "caregiver_alerted", "returned_to_bed", "awake_confirmed", "paused"}
+TIMEOUT_S = 60
+
+
+class Session:
+    """Reads one WebSocket connection, checks every envelope, and records frames with normal-speed times."""
+
+    def __init__(self, ws: Any) -> None:
+        self.ws = ws
+        self.last_seq = 0
+        self.ticks = 0
+        self.frames: list[dict[str, Any]] = []
+        self.recording = False
+        self._t0_ticks = 0
+
+    def start(self) -> None:
+        self.frames, self.recording, self._t0_ticks = [], True, self.ticks
+
+    def recv(self) -> dict[str, Any]:
+        m = self.ws.receive_json()
+        assert ENVELOPE <= m.keys(), f"missing envelope fields: {ENVELOPE - m.keys()} in {m}"
+        assert m["type"] in SERVER_TYPES, f"type not in the protocol: {m['type']}"
+        assert m["seq"] == self.last_seq + 1, f"seq jumped from {self.last_seq} to {m['seq']}"
+        self.last_seq = m["seq"]
+        if self.recording:
+            self.frames.append({"t": (self.ticks - self._t0_ticks) * 100, "msg": m})
+        if m["type"] == "state":
+            self.ticks += 1
+        return m
+
+    def send(self, msg_type: str, payload: dict[str, Any], frm: str = "ui") -> None:
+        self.ws.send_json({"type": msg_type, "from": frm, "to": "server", "clock": "", "seq": 0, "summary": "", "payload": payload})
+
+    def until(self, done, what: str) -> None:
+        deadline = time.time() + TIMEOUT_S
+        while True:
+            if done(self.recv()):
+                return
+            assert time.time() < deadline, f"timed out waiting for {what}"
+
+    def scenario(self, name: str) -> list[dict[str, Any]]:
+        """Run a scenario; return the messages it produced (recorded frames if recording)."""
+        start = len(self.frames) if self.recording else 0
+        if not self.recording:
+            self.start()
+        self.send("control.scenario", {"name": name})
+        seen = {"on": False}
+
+        def finished(m: dict[str, Any]) -> bool:
+            if m["type"] == "state":
+                if m["payload"]["scenario"]:
+                    seen["on"] = True
+                elif seen["on"]:
+                    return True
+            return False
+
+        self.until(finished, f"scenario {name} to finish")
+        # Messages still queued from before the request don't belong to this scenario: start at the server's ack.
+        frames = self.frames[start:]
+        k = next(i for i, f in enumerate(frames)
+                 if f["msg"]["type"] == "ack" and f["msg"]["payload"]["for"] == "control.scenario")
+        t0 = frames[k]["t"]
+        self.frames = self.frames[:start] + [{"t": f["t"] - t0, "msg": f["msg"]} for f in frames[k:]]
+        return [f["msg"] for f in self.frames[start:]]
+
+
+def logs_of(msgs: list[dict[str, Any]]) -> list[str]:
+    return [m["payload"]["type"] for m in msgs if m["type"] == "log.event" and m["payload"]["type"] in EPISODE_LOGS]
+
+
+def first(msgs: list[dict[str, Any]], pred) -> int:
+    return next((i for i, m in enumerate(msgs) if pred(m)), -1)
+
+
+def check_deep_to_stairs(msgs: list[dict[str, Any]], danger: str = "Stairs") -> None:
+    logs = logs_of(msgs)
+    assert logs == ["left_bed", "suspected_episode", "guide_voice", "wake_prompt", "breach", "caregiver_alerted"], logs
+    speak = first(msgs, lambda m: m["type"] == "watch.command" and m["payload"]["command"] == "SPEAK")
+    vibrate = first(msgs, lambda m: m["type"] == "watch.command" and m["payload"]["command"] == "VIBRATE")
+    prompt = first(msgs, lambda m: m["type"] == "watch.command" and m["payload"]["command"] == "SHOW_PROMPT" and m["payload"]["open"])
+    alert = first(msgs, lambda m: m["type"] == "caregiver.alert")
+    assert -1 < speak < vibrate < alert and speak < prompt < alert, (speak, vibrate, prompt, alert)
+    assert msgs[alert]["payload"]["zoneName"] == danger, msgs[alert]["payload"]
+    assert sum(m["type"] == "caregiver.alert" for m in msgs) == 1
+
+
+def check_awake_trip(msgs: list[dict[str, Any]]) -> None:
+    logs = logs_of(msgs)
+    assert "awake_trip" in logs and "suspected_episode" not in logs, logs
+    assert not any(m["type"] == "watch.command" and m["payload"]["command"] == "SPEAK" for m in msgs), "SPEAK during an awake trip"
+    assert not any(m["type"] == "caregiver.alert" for m in msgs), "caregiver alert during an awake trip"
+
+
+def write_fixture(name: str, frames: list[dict[str, Any]]) -> None:
+    text = "[\n" + ",\n".join(json.dumps(f, separators=(",", ":"), ensure_ascii=False) for f in frames) + "\n]\n"
+    (FIXTURES / name).write_text(text, encoding="utf-8", newline="\n")
+    print(f"  recorded {name}: {len(frames)} frames, {frames[-1]['t'] / 1000:.1f} s")
+
+
+def write_api(name: str, obj: Any) -> None:
+    (FIXTURES / "api" / name).write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--record", action="store_true", help="overwrite contracts/fixtures with real recordings")
+    args = parser.parse_args()
+    started = time.time()
+
+    with TestClient(app) as client:
+        reset = client.post("/api/reset").json()
+        with client.websocket_connect("/ws") as ws:
+            s = Session(ws)
+            s.start()   # night_start: connect → play → auto-arm
+            assert s.recv()["type"] == "hello"
+            s.send("control.replay", {"action": "play"})
+            armed = {"epoch": None}
+
+            def armed_and_four_more(m: dict[str, Any]) -> bool:
+                if m["type"] == "log.event" and m["payload"]["type"] == "auto_armed":
+                    armed["epoch"] = s.ticks
+                return armed["epoch"] is not None and m["type"] == "watch.epoch" and \
+                    sum(f["msg"]["type"] == "watch.epoch" for f in s.frames) >= 46
+            s.until(armed_and_four_more, "auto-arm during normal play")
+            # Keep hello + the first state at t=0, then start the timeline at the server's ack for "play"
+            # (the idle ticks before the server handled "play" are dropped).
+            k = next(i for i, f in enumerate(s.frames) if f["msg"]["type"] == "ack" and f["msg"]["payload"]["for"] == "control.replay")
+            t0 = s.frames[k]["t"]
+            night_start = [{"t": 0, "msg": f["msg"]} for f in s.frames[:2]] + [{"t": f["t"] - t0, "msg": f["msg"]} for f in s.frames[k:]]
+            print(f"ok night_start: auto-armed while playing ({sum(f['msg']['type'] == 'watch.epoch' for f in night_start)} epochs)")
+
+            s.start(); msgs = s.scenario("deep_to_stairs"); check_deep_to_stairs(msgs); deep = list(s.frames)
+            print("ok deep_to_stairs:", logs_of(msgs))
+            s.start(); msgs = s.scenario("awake_trip"); check_awake_trip(msgs); awake = list(s.frames)
+            print("ok awake_trip:", logs_of(msgs))
+
+            history = client.get("/api/history").json()
+            types = [e["type"] for e in history["events"]]
+            assert history["runId"] == reset["runId"] and "caregiver_alerted" in types and "awake_trip" in types, types
+            assert all({"id", "type", "clock"} <= e.keys() for e in history["events"])
+            print(f"ok /api/history: {len(types)} events in {history['runId']}")
+
+            if args.record:
+                print("recording fixtures:")
+                s.start(); msgs = s.scenario("redirect_works")
+                assert logs_of(msgs)[-1] == "returned_to_bed", logs_of(msgs)
+                redirect = list(s.frames)
+                s.start(); s.send("control.layout", {"id": "flat"})
+                s.scenario("deep_to_stairs"); check_deep_to_stairs([f["msg"] for f in s.frames], danger="Balcony Door")
+                flat = list(s.frames)
+                s.send("control.layout", {"id": "house"})
+                s.recording = False
+                s.send("control.scenario", {"name": "deep_to_stairs"})
+                s.until(lambda m: m["type"] == "state" and m["payload"]["promptOpen"] and m["payload"]["layoutId"] == "house"
+                        and (m["payload"]["scenario"] or {}).get("name") == "deep_to_stairs", "the wake prompt in the house scenario")
+                s.start(); s.send("watch.ack_awake", {}, frm="watch")
+                s.until(lambda m: m["type"] == "ack" and m["payload"]["for"] == "watch.ack_awake", "the ack for 'I'm awake'")
+                s.frames, s._t0_ticks = [{"t": 0, "msg": s.frames[-1]["msg"]}], s.ticks   # start the fixture at the ack
+                s.until(lambda m: m["type"] == "state" and s.ticks - s._t0_ticks >= 5, "5 ticks after the ack")
+                ack = list(s.frames)
+                assert "awake_confirmed" in logs_of([f["msg"] for f in ack]), logs_of([f["msg"] for f in ack])
+                for name, frames in [("night_start.json", night_start), ("deep_to_stairs.json", deep),
+                                     ("awake_trip.json", awake), ("redirect_works.json", redirect),
+                                     ("flat_balcony.json", flat), ("ack_awake.json", ack)]:
+                    write_fixture(name, frames)
+                write_api("health.json", client.get("/api/health").json())
+                write_api("profile.json", client.get("/api/profile").json())
+                write_api("nights.json", client.get("/api/nights").json())
+                write_api("metrics.json", client.get("/api/metrics").json())
+                write_api("history.json", client.get("/api/history").json())
+                write_api("reset.json", reset)
+                print("  recorded api/*.json")
+
+    print(f"SMOKE OK in {time.time() - started:.1f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,24 +1,32 @@
 """FastAPI app: REST endpoints and the /ws WebSocket (contracts/protocol.md).
 
-B1 scope: health, profile, layouts, and a WebSocket that says hello and acks every message.
-The simulation loop, history and the remaining endpoints arrive in B6.
+A background task advances the Simulation every 0.1 s and sends each tick's messages to every connected browser.
+Set NOCTIS_SIM_SPEEDUP (default 1) to run faster than real time (the smoke test uses 20).
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
+import os
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from .cloud_side.history import History
+from .device_sim.virtual_watch import available_nights, load_night
 from .schemas import CLIENT_TYPES, PROTOCOL_VERSION, Envelope, MessageFactory
+from .sim_loop import TICK_S, Out, Simulation
 
 APP_DIR = Path(__file__).resolve().parent
 REPO_ROOT = APP_DIR.parents[1]
 CONTRACTS_DIR = REPO_ROOT / "contracts"
-START_CLOCK = "23:00:00"  # replay clock before the night starts (protocol: illustrative clock time)
+DATA_DIR = APP_DIR.parent / "data"
 
 
 def _load_json(path: Path) -> Any:
@@ -26,9 +34,69 @@ def _load_json(path: Path) -> Any:
 
 
 PROFILE: dict[str, Any] = _load_json(APP_DIR / "config" / "profile.json")
-RUN_ID = f"run-{int(time.time())}"
 
-app = FastAPI(title="NoctisGuard backend", version="0.1.0")
+
+class Runtime:
+    """Everything that lives while the server runs: the simulation, the history, and the open connections."""
+
+    def __init__(self) -> None:
+        self.speedup = float(os.environ.get("NOCTIS_SIM_SPEEDUP", "1"))
+        self.history = History()
+        self.clients: dict[WebSocket, MessageFactory] = {}
+        self.new_run()
+
+    def new_run(self) -> None:
+        self.sim = Simulation(PROFILE)
+        self.run_id = self.history.start_run(self.sim.night_id, self.sim.layout["id"])
+
+    def hello(self, factory: MessageFactory) -> dict[str, Any]:
+        return factory.make("hello", {"protocolVersion": PROTOCOL_VERSION, "runId": self.run_id, "profile": PROFILE,
+                                      "layoutId": self.sim.layout["id"], "nightId": self.sim.night_id},
+                            f"connected · protocol v{PROTOCOL_VERSION}")
+
+    async def send(self, ws: WebSocket, message: dict[str, Any]) -> None:
+        try:
+            await ws.send_json(message)
+        except Exception:   # the browser went away mid-send
+            self.clients.pop(ws, None)
+
+    async def publish(self, outs: list[Out]) -> None:
+        for o in outs:
+            if o.type == "log.event":
+                self.history.add_event(self.run_id, o.payload)
+            for ws, factory in list(self.clients.items()):
+                await self.send(ws, factory.make(o.type, o.payload, o.summary, frm=o.frm, to=o.to))
+
+    async def run(self) -> None:
+        interval = TICK_S / self.speedup
+        while True:
+            started = time.perf_counter()
+            await self.publish(self.sim.advance())
+            await asyncio.sleep(max(0.0, interval - (time.perf_counter() - started)))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    runtime = Runtime()
+    app.state.runtime = runtime
+    task = asyncio.create_task(runtime.run())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        runtime.history.close()
+
+
+app = FastAPI(title="NoctisGuard backend", version="0.2.0", lifespan=lifespan)
+
+
+def _rt() -> Runtime:
+    # Created in lifespan; created lazily (without the tick loop) if the app runs without lifespan, e.g. TestClient(app).
+    if not hasattr(app.state, "runtime"):
+        app.state.runtime = Runtime()
+    return app.state.runtime
 
 
 @app.get("/api/health")
@@ -47,27 +115,65 @@ def layouts() -> list[dict[str, Any]]:
     return _load_json(CONTRACTS_DIR / "layouts.json")
 
 
+@app.get("/api/nights")
+def nights() -> list[dict[str, Any]]:
+    demo = _rt().sim.night_id
+    out = []
+    for sid in available_nights():
+        night = load_night(sid)
+        out.append({"subjectId": sid, "epochs": len(night["epochs"]), "startClock": night["startClock"], "isDemo": sid == demo})
+    return out
+
+
+@app.get("/api/metrics")
+def metrics() -> dict[str, Any]:
+    path = DATA_DIR / "metrics.json"
+    return _load_json(path) if path.exists() else {"source": "none"}
+
+
+@app.get("/api/history")
+def history(run: str | None = None) -> dict[str, Any]:
+    return _rt().history.events(run)
+
+
+@app.post("/api/reset")
+async def reset() -> dict[str, str]:
+    rt = _rt()
+    rt.new_run()
+    for ws, factory in list(rt.clients.items()):
+        await rt.send(ws, rt.hello(factory))
+    await rt.publish([rt.sim.state()])
+    return {"runId": rt.run_id}
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket) -> None:
     await ws.accept()
-    msgs = MessageFactory(clock=lambda: START_CLOCK)
-    await ws.send_json(msgs.make(
-        "hello",
-        {"protocolVersion": PROTOCOL_VERSION, "runId": RUN_ID, "profile": PROFILE,
-         "layoutId": PROFILE["layout"], "nightId": ""},
-        f"connected · protocol v{PROTOCOL_VERSION}",
-    ))
+    rt = _rt()
+    factory = MessageFactory(clock=lambda: rt.sim.clock())
+    await ws.send_json(rt.hello(factory))
+    state = rt.sim.state()
+    await ws.send_json(factory.make(state.type, state.payload, state.summary, frm=state.frm, to=state.to))
+    rt.clients[ws] = factory
     try:
         while True:
             raw = await ws.receive_text()
             try:
                 incoming = Envelope.model_validate(json.loads(raw))
             except (json.JSONDecodeError, ValidationError) as exc:
-                await ws.send_json(msgs.ack("invalid", ok=False, error=f"bad message: {exc.__class__.__name__}"))
+                await rt.send(ws, factory.ack("invalid", ok=False, error=f"bad message: {exc.__class__.__name__}"))
                 continue
             if incoming.type not in CLIENT_TYPES:
-                await ws.send_json(msgs.ack(incoming.type, ok=False, error="unknown message type"))
+                await rt.send(ws, factory.ack(incoming.type, ok=False, error="unknown message type"))
                 continue
-            await ws.send_json(msgs.ack(incoming.type))
+            try:
+                outs = rt.sim.control(incoming.type, incoming.payload)
+            except (KeyError, TypeError, ValueError) as exc:
+                await rt.send(ws, factory.ack(incoming.type, ok=False, error=str(exc) or exc.__class__.__name__))
+                continue
+            await rt.send(ws, factory.ack(incoming.type))
+            await rt.publish(outs)
     except WebSocketDisconnect:
-        return
+        pass
+    finally:
+        rt.clients.pop(ws, None)
