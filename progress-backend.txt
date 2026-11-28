@@ -2,3 +2,16 @@
 # Append-only. Every agent run adds one block at the bottom (format: AGENTS.md §8).
 # The loop scripts also append VERIFY FAILED / OWNERSHIP VIOLATION notes here.
 # ---------------------------------------------------------------------------
+
+## 2026-11-28T14:30:00+01:00 · backend · manual (Claude in the desktop session) · B1
+DONE: Backend skeleton. .venv (Python 3.12.10) with pinned requirements; app/schemas.py (Envelope with `from` alias,
+      MessageFactory with increasing seq + summary, SERVER_TYPES/CLIENT_TYPES from protocol §2–§3); app/main.py with
+      GET /api/health, /api/profile, /api/layouts (reads contracts/layouts.json on every request, no copy) and WS /ws
+      (hello on connect, ack for every message; ok:false for unknown types or invalid JSON); start.ps1.
+DECISION: Pinned exact versions in backend/requirements.txt (fastapi 0.165.0, pandas 3.1.1, scikit-learn 1.9.1, ...) so both machines match.
+DECISION: hello.nightId is "" until B6 loads nights; runId is "run-<unix time>" at startup until B6 adds history runs.
+DECISION: Kept httpx for TestClient although Starlette prints a deprecation warning suggesting httpx2; it works and is what the PRD lists.
+CHECKS: PRD B1 acceptance command → ok · extra: profile matches fixture, ack ok/unknown/invalid JSON · live uvicorn: /api/health,
+        /api/layouts, ws hello over a real socket · start.ps1 parses · bash scripts/verify.sh backend → PASS.
+NEXT: B2 (core decision logic + the 7 unit tests). B3 can also start (dataset is downloaded). Sync S1 is now possible:
+      merge backend → main so the frontend can try the real /ws once.

@@ -15,7 +15,7 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
 
 ---
 
-- [ ] **B1 — Backend skeleton that speaks the contract**
+- [x] **B1 — Backend skeleton that speaks the contract**
   - Depends on: —
   - Refs: `PLAN.md` §4–§6.6, `contracts/protocol.md` §1, §4
   - Build:
@@ -27,8 +27,8 @@ Raw dataset root: `backend/pipeline/raw/motion-and-heart-rate-from-a-wrist-worn-
     - Empty `__init__.py` in every package.
     - `start.ps1` at the repo root: starts the backend on 8000 in a new window and, **if `frontend/package.json` exists**, the front end on 5173.
   - Acceptance:
-    - [ ] `cd backend && ../.venv/Scripts/python -c "from fastapi.testclient import TestClient; from app.main import app; import json; c=TestClient(app); assert c.get('/api/health').json()=={'status':'ok'}; assert c.get('/api/layouts').json()==json.load(open('../contracts/layouts.json')); ws=c.websocket_connect('/ws').__enter__(); m=ws.receive_json(); assert m['type']=='hello' and m['payload']['protocolVersion']==1 and {'from','to','clock','seq','summary','payload'}<=m.keys(); print('ok')"` prints `ok`.
-    - [ ] `bash scripts/verify.sh backend` passes.
+    - [x] `cd backend && ../.venv/Scripts/python -c "from fastapi.testclient import TestClient; from app.main import app; import json; c=TestClient(app); assert c.get('/api/health').json()=={'status':'ok'}; assert c.get('/api/layouts').json()==json.load(open('../contracts/layouts.json')); ws=c.websocket_connect('/ws').__enter__(); m=ws.receive_json(); assert m['type']=='hello' and m['payload']['protocolVersion']==1 and {'from','to','clock','seq','summary','payload'}<=m.keys(); print('ok')"` prints `ok`.
+    - [x] `bash scripts/verify.sh backend` passes.
 
 - [ ] **B2 — Core decision logic + the 7 unit tests**
   - Depends on: B1
